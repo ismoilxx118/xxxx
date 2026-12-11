@@ -1,0 +1,2752 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mutolaa 3D — Katta KiberKutubxona & Adabiy Studiya</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,600;0,800;1,400&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Three.js (3D zarrachalar foni uchun) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Lora', 'Playfair Display', 'serif'],
+                        display: ['Playfair Display', 'serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            background-color: #060913;
+            color: #f8fafc;
+        }
+
+        /* 3D Hardware Accelerated Sahna */
+        .perspective-1500 { perspective: 1500px; }
+        .preserve-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+
+        /* 3D Kitob Kartochkalari */
+        .book-3d-wrapper { perspective: 1200px; }
+        .book-3d {
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.65s cubic-bezier(0.23, 1, 0.32, 1);
+            transform: rotateY(-22deg) rotateX(6deg);
+        }
+        .book-3d-wrapper:hover .book-3d {
+            transform: rotateY(-4deg) rotateX(0deg) translateY(-8px) scale(1.04);
+        }
+        .book-spine {
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 26px;
+            transform-origin: left;
+            transform: rotateY(-90deg);
+            filter: brightness(0.72);
+        }
+        .book-pages-edge {
+            position: absolute;
+            right: 2px; top: 4px; bottom: 4px;
+            width: 22px;
+            background: repeating-linear-gradient(to right, #f8fafc 0px, #f8fafc 1px, #cbd5e1 1px, #cbd5e1 2px);
+            transform-origin: right;
+            transform: rotateY(90deg);
+            box-shadow: inset 0 0 8px rgba(0,0,0,0.35);
+        }
+
+        /* 3D Flip Preview Modal (Old va Orqa muqova) */
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+        }
+        .flip-card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+        .flip-card-back {
+            transform: rotateY(180deg);
+        }
+
+        /* 3D Sahifa Varaqlash Animatsiyasi */
+        .reader-stage { perspective: 2600px; }
+        .page-card {
+            transform-style: preserve-3d;
+            transition: transform 0.55s cubic-bezier(0.645, 0.045, 0.355, 1), opacity 0.28s ease, max-width 0.3s ease;
+            backface-visibility: hidden;
+        }
+        .flip-next-out { transform-origin: left center; transform: rotateY(-75deg) scale(0.95); opacity: 0; }
+        .flip-prev-out { transform-origin: right center; transform: rotateY(75deg) scale(0.95); opacity: 0; }
+        .flip-in-start-next { transform-origin: right center; transform: rotateY(55deg) scale(0.96); opacity: 0; }
+        .flip-in-start-prev { transform-origin: left center; transform: rotateY(-55deg) scale(0.96); opacity: 0; }
+
+        /* Ikki sahifali ochiq kitob o'rta soyasi */
+        .spread-spine-shadow {
+            background-image: linear-gradient(to right,
+                transparent 0%,
+                transparent 48.2%,
+                rgba(0, 0, 0, 0.14) 49.7%,
+                rgba(0, 0, 0, 0.25) 50%,
+                rgba(0, 0, 0, 0.14) 50.3%,
+                transparent 51.8%,
+                transparent 100%);
+        }
+
+        /* Glassmorphism */
+        .glass {
+            background: rgba(12, 19, 34, 0.82);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.45); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(245, 158, 11, 0.8); }
+
+        /* 6 xil O'qish Mavzulari */
+        .theme-day { background-color: #ffffff; color: #1e293b; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.45); }
+        .theme-sepia { background-color: #f6eed9; color: #3f301d; box-shadow: 0 25px 50px -12px rgba(63,48,29,0.5); }
+        .theme-night { background-color: #131c31; color: #e2e8f0; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.75); }
+        .theme-oled { background-color: #000000; color: #d4d4d8; border: 1px solid #27272a; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.95); }
+        .theme-cyber { background-color: #02120e; color: #34d399; border: 1px solid #065f46; box-shadow: 0 25px 50px -12px rgba(16,185,129,0.22); }
+        .theme-royal { background-color: #190e2e; color: #ede9fe; border: 1px solid #4c1d95; box-shadow: 0 25px 50px -12px rgba(139,92,246,0.25); }
+
+        /* 4 xil Matn Marker (Highlighter) ranglari */
+        .hl-yellow { background-color: rgba(250, 204, 21, 0.36); border-bottom: 2px solid #eab308; border-radius: 3px; padding: 0 2px; }
+        .hl-green { background-color: rgba(52, 211, 153, 0.34); border-bottom: 2px solid #10b981; border-radius: 3px; padding: 0 2px; }
+        .hl-pink { background-color: rgba(244, 114, 182, 0.34); border-bottom: 2px solid #ec4899; border-radius: 3px; padding: 0 2px; }
+        .hl-blue { background-color: rgba(56, 189, 248, 0.34); border-bottom: 2px solid #0ea5e9; border-radius: 3px; padding: 0 2px; }
+
+        /* O'qish chizg'ichi (Reading Ruler) */
+        #reading-ruler {
+            position: fixed;
+            left: 0; right: 0;
+            height: 40px;
+            background: linear-gradient(to bottom, transparent, rgba(245, 158, 11, 0.14), transparent);
+            border-top: 1px solid rgba(245, 158, 11, 0.28);
+            border-bottom: 1px solid rgba(245, 158, 11, 0.28);
+            pointer-events: none;
+            z-index: 35;
+            display: none;
+        }
+
+        #bg-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- 3D Three.js Orqa Fon -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Kursor ortidan yuruvchi O'qish Chizg'ichi -->
+    <div id="reading-ruler"></div>
+
+    <!-- Matn belgilanganda chiqadigan Suzuvchi Asboblar Paneli -->
+    <div id="selection-toolbar" class="fixed z-50 hidden glass border border-amber-500/40 rounded-2xl p-1.5 shadow-2xl items-center gap-1 transform -translate-x-1/2 -translate-y-full transition-opacity duration-150 flex-wrap max-w-[95vw]">
+        <button onclick="applyHighlight('hl-yellow')" class="w-7 h-7 rounded-lg bg-yellow-400/20 hover:bg-yellow-400/40 flex items-center justify-center" title="Sariq marker"><span class="w-3.5 h-3.5 rounded-full bg-yellow-400"></span></button>
+        <button onclick="applyHighlight('hl-green')" class="w-7 h-7 rounded-lg bg-emerald-400/20 hover:bg-emerald-400/40 flex items-center justify-center" title="Yashil marker"><span class="w-3.5 h-3.5 rounded-full bg-emerald-400"></span></button>
+        <button onclick="applyHighlight('hl-pink')" class="w-7 h-7 rounded-lg bg-pink-400/20 hover:bg-pink-400/40 flex items-center justify-center" title="Pushti marker"><span class="w-3.5 h-3.5 rounded-full bg-pink-400"></span></button>
+        <button onclick="applyHighlight('hl-blue')" class="w-7 h-7 rounded-lg bg-sky-400/20 hover:bg-sky-400/40 flex items-center justify-center" title="Moviy marker"><span class="w-3.5 h-3.5 rounded-full bg-sky-400"></span></button>
+        <div class="w-px h-5 bg-slate-700 mx-0.5"></div>
+        <button onclick="openDictionaryForSelection()" class="px-2 py-1.5 rounded-lg hover:bg-slate-800 text-xs font-medium text-emerald-300 flex items-center gap-1" title="So'z/ibora lug'at tahlili">
+            <i data-lucide="book-a" class="w-3.5 h-3.5"></i> Lug'at
+        </button>
+        <button onclick="addSelectionToNote()" class="px-2 py-1.5 rounded-lg hover:bg-slate-800 text-xs font-medium text-slate-200 flex items-center gap-1" title="Konspektga saqlash">
+            <i data-lucide="sticky-note" class="w-3.5 h-3.5 text-amber-400"></i> Eslatma
+        </button>
+        <button onclick="openRSVPWithSelection()" class="px-2 py-1.5 rounded-lg hover:bg-slate-800 text-xs font-medium text-purple-300 flex items-center gap-1" title="RSVP Tez o'qish">
+            <i data-lucide="zap" class="w-3.5 h-3.5"></i> RSVP
+        </button>
+        <button onclick="sendCurrentQuoteToTelegram()" class="px-2.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center gap-1" title="Telegram botga yuborish">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i> Telegram
+        </button>
+    </div>
+
+    <!-- Bildirishnoma (Toast) Konteyneri -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- YUQORI NAVIGATSIYA PANELI -->
+    <header class="sticky top-0 z-40 glass border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <!-- Logo -->
+            <div onclick="switchView('library')" class="flex items-center gap-2.5 cursor-pointer group shrink-0">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 flex items-center justify-center shadow-lg shadow-amber-500/25 group-hover:scale-105 transition">
+                    <i data-lucide="book-open" class="w-5 h-5 text-slate-950"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg tracking-tight bg-gradient-to-r from-amber-200 via-amber-400 to-orange-400 bg-clip-text text-transparent">
+                        Mutolaa 3D
+                    </h1>
+                    <p class="text-[10px] text-slate-400 -mt-1 hidden sm:block">Katta KiberKutubxona & Studiya</p>
+                </div>
+            </div>
+
+            <!-- Asosiy Menyular -->
+            <nav class="hidden lg:flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+                <button onclick="switchView('library')" id="nav-library" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 transition flex items-center gap-1.5">
+                    <i data-lucide="library" class="w-3.5 h-3.5"></i> Kutubxona (<span id="nav-book-count">16</span>)
+                </button>
+                <button onclick="switchView('notes')" id="nav-notes" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                    <i data-lucide="notebook-pen" class="w-3.5 h-3.5 text-emerald-400"></i> Konspektlar
+                </button>
+                <button onclick="switchView('stats')" id="nav-stats" class="nav-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                    <i data-lucide="trophy" class="w-3.5 h-3.5 text-amber-400"></i> Statistika & Yutuqlar
+                </button>
+                <button onclick="openModal('pomodoro-modal')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                    <i data-lucide="timer" class="w-3.5 h-3.5 text-rose-400"></i>
+                    <span id="nav-pomo-label">25:00</span>
+                </button>
+                <button onclick="openModal('sound-mixer-modal')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                    <i data-lucide="headphones" class="w-3.5 h-3.5 text-purple-400"></i> Audio
+                </button>
+                <button onclick="openModal('upload-modal')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition flex items-center gap-1.5">
+                    <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-sky-400"></i> Kitob Qo'shish
+                </button>
+            </nav>
+
+            <!-- O'ng tomon tugmalari -->
+            <div class="flex items-center gap-2">
+                <!-- XP Daraja nishoni -->
+                <div onclick="switchView('stats')" class="hidden sm:flex items-center gap-1.5 bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 cursor-pointer px-3 py-1.5 rounded-xl text-xs font-bold text-amber-300 transition">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+                    <span id="header-xp">0 XP</span>
+                </div>
+
+                <!-- Telegram Bot Status -->
+                <button onclick="openModal('telegram-modal')" class="flex items-center gap-2 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 px-3 py-2 rounded-xl text-xs font-semibold transition">
+                    <span id="tg-status-dot" class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Telegram Bot</span>
+                </button>
+
+                <!-- Mobil menyu tugmasi -->
+                <button onclick="toggleMobileMenu()" class="lg:hidden p-2 rounded-xl bg-slate-800/80 text-slate-200">
+                    <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobil Navigatsiya -->
+        <div id="mobile-menu" class="hidden lg:hidden border-t border-slate-800 bg-slate-950/95 px-4 py-3 grid grid-cols-2 gap-2">
+            <button onclick="switchView('library'); toggleMobileMenu()" class="px-3 py-2 rounded-xl text-xs font-semibold text-amber-400 bg-slate-900 flex items-center gap-2"><i data-lucide="library" class="w-4 h-4"></i> Kutubxona</button>
+            <button onclick="switchView('notes'); toggleMobileMenu()" class="px-3 py-2 rounded-xl text-xs font-semibold text-emerald-300 bg-slate-900 flex items-center gap-2"><i data-lucide="notebook-pen" class="w-4 h-4"></i> Konspektlar</button>
+            <button onclick="switchView('stats'); toggleMobileMenu()" class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-300 bg-slate-900 flex items-center gap-2"><i data-lucide="trophy" class="w-4 h-4"></i> Statistika & XP</button>
+            <button onclick="openModal('pomodoro-modal'); toggleMobileMenu()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 bg-slate-900 flex items-center gap-2"><i data-lucide="timer" class="w-4 h-4"></i> Pomodoro</button>
+            <button onclick="openModal('sound-mixer-modal'); toggleMobileMenu()" class="px-3 py-2 rounded-xl text-xs font-semibold text-purple-300 bg-slate-900 flex items-center gap-2"><i data-lucide="headphones" class="w-4 h-4"></i> Audio Studiya</button>
+            <button onclick="openModal('upload-modal'); toggleMobileMenu()" class="px-3 py-2 rounded-xl text-xs font-semibold text-sky-300 bg-slate-900 flex items-center gap-2"><i data-lucide="plus-circle" class="w-4 h-4"></i> Kitob Qo'shish</button>
+        </div>
+    </header>
+
+    <!-- ASOSIY KONTENT -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ================================================================= -->
+        <!-- 1-KO'RINISH: KATTA 3D KUTUBXONA                                  -->
+        <!-- ================================================================= -->
+        <section id="view-library" class="space-y-8">
+            <!-- 3D Hero Vitrina -->
+            <div class="relative rounded-3xl overflow-hidden glass border border-amber-500/20 p-6 sm:p-10">
+                <div class="absolute -right-24 -top-24 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="absolute -left-24 -bottom-24 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                    <div class="lg:col-span-7 space-y-5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-medium">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> 16+ Klassik & Zamonaviy Asarlar
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-300 text-xs font-medium">
+                                <i data-lucide="bot" class="w-3.5 h-3.5"></i> 2-Tomonlama Telegram Integratsiyasi
+                            </span>
+                        </div>
+
+                        <h2 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+                            Katta <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400">3D KiberKutubxona</span> va Adabiy Studiya
+                        </h2>
+
+                        <p class="text-slate-400 text-sm sm:text-base max-w-2xl leading-relaxed">
+                            O'zbek va jahon adabiyotining eng sara asarlari, 3D sahifa varaqlash, Bionic Reading, AI viktorina, RSVP tez o'qish trenajyori, 5 kanalli tabiat tovushlari mikseri hamda <strong class="text-sky-400">Telegram botingizga</strong> bir tugmada iqtibos va hisobot yuborish imkoniyati!
+                        </p>
+
+                        <!-- Kunlik Maqsad Progressi -->
+                        <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-3.5 max-w-md space-y-2">
+                            <div class="flex justify-between items-center text-xs">
+                                <span class="text-slate-300 font-medium flex items-center gap-1.5">
+                                    <i data-lucide="target" class="w-4 h-4 text-emerald-400"></i> Kunlik mutolaa maqsadi:
+                                </span>
+                                <span id="daily-goal-text" class="text-amber-400 font-bold">0 / 25 sahifa</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="daily-goal-bar" class="h-full bg-gradient-to-r from-emerald-400 to-amber-400 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-3 pt-1">
+                            <button onclick="continueLastBook()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/25 transition flex items-center gap-2">
+                                <i data-lucide="book-open-check" class="w-4 h-4"></i> <span id="hero-continue-label">Mutolaani Boshlash</span>
+                            </button>
+                            <button onclick="openModal('online-import-modal')" class="px-5 py-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-semibold text-sm transition flex items-center gap-2">
+                                <i data-lucide="globe" class="w-4 h-4"></i> Onlayn Kutubxonadan Yuklash
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Interaktiv 3D Kitob Ko'rgazmasi -->
+                    <div class="lg:col-span-5 flex flex-col items-center justify-center py-4">
+                        <div id="hero-3d-stage" class="perspective-1500 cursor-grab active:cursor-grabbing select-none" title="3D kitobni aylantirish uchun suring">
+                            <div id="hero-3d-book" class="w-48 sm:w-56 h-72 sm:h-80 rounded-r-2xl rounded-l-sm shadow-2xl relative preserve-3d transition-transform duration-150" style="transform: rotateY(-25deg) rotateX(8deg);">
+                                <div id="hero-book-cover" class="absolute inset-0 rounded-r-2xl rounded-l-sm bg-gradient-to-br from-amber-600 via-orange-700 to-slate-900 p-6 flex flex-col justify-between border border-amber-300/30 shadow-inner overflow-hidden">
+                                    <div id="hero-glare" class="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent pointer-events-none"></div>
+                                    <div class="flex justify-between items-start relative z-10">
+                                        <span id="hero-book-genre" class="text-[10px] uppercase tracking-widest text-amber-200/85 font-semibold">Klassika</span>
+                                        <i data-lucide="crown" class="w-5 h-5 text-amber-300"></i>
+                                    </div>
+                                    <div class="my-auto text-center space-y-2 relative z-10">
+                                        <div class="w-16 h-16 mx-auto rounded-full bg-amber-400/20 border border-amber-300/40 flex items-center justify-center">
+                                            <i data-lucide="feather" class="w-8 h-8 text-amber-200"></i>
+                                        </div>
+                                        <h3 id="hero-book-title" class="font-display text-2xl font-bold text-white leading-snug">O'tkan Kunlar</h3>
+                                        <p id="hero-book-author" class="text-xs text-amber-200/90">Abdulla Qodiriy</p>
+                                    </div>
+                                    <div class="text-[10px] text-center text-amber-100/60 border-t border-amber-300/20 pt-2 relative z-10">
+                                        3D INTERAKTIV NASHR
+                                    </div>
+                                </div>
+                                <div class="book-spine bg-gradient-to-b from-amber-800 to-slate-950 flex items-center justify-center">
+                                    <span class="text-[10px] font-bold tracking-widest text-amber-200 -rotate-90 whitespace-nowrap">MUTOLAA 3D</span>
+                                </div>
+                                <div class="book-pages-edge"></div>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-5 flex items-center gap-1.5">
+                            <i data-lucide="rotate-3d" class="w-3.5 h-3.5 text-amber-400"></i> 3D kitobni aylantirish uchun ustiga suring
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Qidiruv, Saralash va Janrlar Filtrlari -->
+            <div class="space-y-4">
+                <div class="flex flex-col lg:flex-row gap-3 justify-between items-stretch lg:items-center">
+                    <!-- Qidiruv (Sarlavha, muallif yoki kitob matni ichidan) -->
+                    <div class="relative flex-1 max-w-xl">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="search-input" oninput="renderLibrary()" placeholder="Kitob nomi, muallif yoki asar ichidagi so'z bo'yicha qidirish..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500">
+                    </div>
+
+                    <!-- Saralash va Tezkor tugmalar -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="sort-select" onchange="renderLibrary()" class="px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs font-semibold text-slate-200 focus:border-amber-500 focus:outline-none">
+                            <option value="default">Saralash: Tavsiya etilgan</option>
+                            <option value="rating">Reyting bo'yicha (Yuqori)</option>
+                            <option value="pages">Hajmi bo'yicha (Ko'p sahifa)</option>
+                            <option value="progress">O'qish jarayoni bo'yicha</option>
+                            <option value="title">Alifbo bo'yicha (A-Z)</option>
+                        </select>
+
+                        <button onclick="openRandomBook()" class="px-3.5 py-2.5 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/35 text-purple-300 text-xs font-semibold flex items-center gap-1.5 transition" title="Tasodifiy kitob tanlash">
+                            <i data-lucide="shuffle" class="w-3.5 h-3.5"></i> Tasodifiy Kitob
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Janrlar Pillari -->
+                <div id="genre-filters" class="flex items-center gap-2 overflow-x-auto pb-2">
+                    <button onclick="filterBooks('all', this)" class="genre-btn px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 whitespace-nowrap transition">Barchasi</button>
+                    <button onclick="filterBooks('Klassika', this)" class="genre-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 whitespace-nowrap transition">Klassika</button>
+                    <button onclick="filterBooks('Tarixiy', this)" class="genre-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 whitespace-nowrap transition">Tarixiy</button>
+                    <button onclick="filterBooks('Fantastika', this)" class="genre-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 whitespace-nowrap transition">Fantastika & Sci-Fi</button>
+                    <button onclick="filterBooks('Psixologiya & Rivojlanish', this)" class="genre-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 whitespace-nowrap transition">Psixologiya & Rivojlanish</button>
+                    <button onclick="filterBooks('Detektiv', this)" class="genre-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 whitespace-nowrap transition">Detektiv & Triller</button>
+                    <button onclick="filterBooks('Biznes', this)" class="genre-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800 whitespace-nowrap transition">Biznes & Moliya</button>
+                    <button onclick="filterBooks('Mening kitoblarim', this)" class="genre-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-emerald-300 hover:bg-slate-800 border border-slate-800 whitespace-nowrap transition">Mening kitoblarim</button>
+                    <button onclick="filterBooks('favorites', this)" class="genre-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-rose-400 hover:bg-slate-800 border border-slate-800 whitespace-nowrap transition flex items-center gap-1">
+                        <i data-lucide="heart" class="w-3.5 h-3.5"></i> Sevimlilar
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3D Kitoblar Javoni (Grid) -->
+            <div id="books-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 2-KO'RINISH: 3D INTERAKTIV O'QISH ZALI (READER STUDIO)            -->
+        <!-- ================================================================= -->
+        <section id="view-reader" class="hidden space-y-4">
+            <!-- Reader Yuqori Boshqaruv Paneli -->
+            <div class="glass rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <button onclick="closeReader()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs font-semibold">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">Kutubxona</span>
+                    </button>
+                    <div>
+                        <h2 id="reader-book-title" class="font-bold text-sm sm:text-base text-white line-clamp-1">Kitob nomi</h2>
+                        <p id="reader-book-author" class="text-[11px] text-slate-400">Muallif</p>
+                    </div>
+                </div>
+
+                <!-- O'qish zali asboblari -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <!-- AI Xulosa & Viktorina -->
+                    <button onclick="openAIStudioModal()" class="px-2.5 py-2 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/35 text-purple-300 text-xs font-semibold flex items-center gap-1.5 transition" title="AI Xulosa va Mini-Viktorina">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                        <span class="hidden md:inline">AI Xulosa & Quiz</span>
+                    </button>
+
+                    <!-- RSVP Tez O'qish -->
+                    <button onclick="openRSVPModal()" class="px-2.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition" title="RSVP Tez O'qish Trenajyori">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                        <span class="hidden md:inline">RSVP</span>
+                    </button>
+
+                    <!-- Bionic Reading Rejimi -->
+                    <button onclick="toggleBionicReading()" id="btn-bionic" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1 transition" title="Bionic Reading (Tez fokus o'qish)">
+                        <span class="font-extrabold text-amber-400">Bi</span><span class="hidden xl:inline">onic</span>
+                    </button>
+
+                    <!-- Audiokitob (TTS) -->
+                    <button onclick="toggleTTS()" id="btn-tts" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition" title="Audiokitob (Ovozli o'qish)">
+                        <i data-lucide="volume-2" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span id="tts-label" class="hidden xl:inline">Audio</span>
+                    </button>
+
+                    <!-- 5 kanalli Tabiat Tovushlari Mikseri -->
+                    <button onclick="openModal('sound-mixer-modal')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 transition" title="5-kanalli Audio Studiya">
+                        <i data-lucide="headphones" class="w-4 h-4"></i>
+                    </button>
+
+                    <!-- 1 sahifa / 2 sahifa (Ochiq kitob) -->
+                    <button onclick="toggleTwoPageSpread()" id="btn-spread" class="hidden md:flex p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition" title="1 sahifa / 2 sahifa (Kitob ochilishi)">
+                        <i data-lucide="columns-2" class="w-4 h-4"></i>
+                    </button>
+
+                    <!-- Xatcho'p -->
+                    <button onclick="toggleBookmark()" id="btn-bookmark" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition" title="Xatcho'pga saqlash">
+                        <i data-lucide="bookmark" class="w-4 h-4"></i>
+                    </button>
+
+                    <!-- Boblar va Konspektlar -->
+                    <button onclick="toggleDrawer('notes-drawer')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition" title="Mundarija, Belgilar va Eslatmalar">
+                        <i data-lucide="list" class="w-4 h-4"></i>
+                    </button>
+
+                    <!-- Shrift va Mavzular -->
+                    <button onclick="toggleDrawer('settings-drawer')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition" title="Tipografiya va Mavzular">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    </button>
+
+                    <!-- Telegramga yuborish -->
+                    <button onclick="sendCurrentQuoteToTelegram()" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-sky-500/20 transition" title="Iqtibos yoki sahifani Telegram botga yuborish">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Telegram</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3D Sahifa Konteyneri -->
+            <div class="reader-stage relative flex items-center justify-center py-2 min-h-[65vh]">
+                <!-- Chapga varaqlash tugmasi -->
+                <button onclick="prevPage()" class="hidden lg:flex items-center justify-center w-11 h-11 rounded-full glass hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition mr-3 shadow-xl shrink-0" title="Oldingi sahifa (←)">
+                    <i data-lucide="chevron-left" class="w-6 h-6"></i>
+                </button>
+
+                <!-- Asosiy 3D Kitob Sahifasi -->
+                <div id="reader-page-card" class="page-card theme-sepia w-full max-w-3xl min-h-[65vh] rounded-2xl sm:rounded-3xl p-6 sm:p-10 md:p-12 flex flex-col justify-between relative select-text">
+                    <!-- Chap va O'ng chetga bosib varaqlash zonalari -->
+                    <div onclick="prevPage()" class="hidden sm:block absolute left-0 top-12 bottom-12 w-8 cursor-w-resize z-10" title="Oldingi sahifa"></div>
+                    <div onclick="nextPage()" class="hidden sm:block absolute right-0 top-12 bottom-12 w-8 cursor-e-resize z-10" title="Keyingi sahifa"></div>
+
+                    <!-- Sahifa sarlavhasi -->
+                    <div class="flex items-center justify-between text-xs opacity-65 border-b border-current/15 pb-3 mb-5">
+                        <span id="page-chapter-title" class="font-semibold uppercase tracking-wider">1-bob</span>
+                        <span id="page-reading-time">~2 daqiqa</span>
+                    </div>
+
+                    <!-- Kitob Matni (1 yoki 2 ustunli) -->
+                    <div id="reader-content-wrapper" class="flex-1 grid grid-cols-1 gap-8 overflow-y-auto">
+                        <div id="reader-content" class="font-serif text-lg leading-relaxed space-y-4"></div>
+                        <div id="reader-content-right" class="hidden font-serif text-lg leading-relaxed space-y-4 border-l border-current/15 pl-8"></div>
+                    </div>
+
+                    <!-- Sahifa pastki qismi -->
+                    <div class="flex items-center justify-between text-xs opacity-65 border-t border-current/15 pt-4 mt-6">
+                        <span id="reader-progress-text">0% o'qildi</span>
+                        <span id="page-number-indicator" class="font-mono font-bold">1 / 3</span>
+                    </div>
+                </div>
+
+                <!-- O'ngga varaqlash tugmasi -->
+                <button onclick="nextPage()" class="hidden lg:flex items-center justify-center w-11 h-11 rounded-full glass hover:bg-amber-500 hover:text-slate-950 text-slate-300 transition ml-3 shadow-xl shrink-0" title="Keyingi sahifa (→)">
+                    <i data-lucide="chevron-right" class="w-6 h-6"></i>
+                </button>
+            </div>
+
+            <!-- Pastki Progress Bar va Tezkor Eslatma -->
+            <div class="glass rounded-2xl p-4 max-w-4xl mx-auto space-y-3">
+                <div class="flex items-center justify-between gap-4">
+                    <button onclick="prevPage()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold flex items-center gap-1">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i> Oldingi
+                    </button>
+
+                    <div class="flex-1 flex items-center gap-3">
+                        <input type="range" id="page-slider" min="0" max="1" value="0" oninput="goToPage(parseInt(this.value))" class="w-full accent-amber-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg">
+                    </div>
+
+                    <button onclick="nextPage()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1">
+                        Keyingi <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2 pt-1 border-t border-slate-800">
+                    <input type="text" id="quick-note-input" placeholder="Ushbu bob uchun shaxsiy eslatma yoki fikr yozing..." class="flex-1 bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                    <button onclick="saveNote()" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 text-xs font-semibold whitespace-nowrap">
+                        + Eslatma Saqlash
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 3-KO'RINISH: BARCHA KONSPEKTLAR VA XATCHO'PLAR MARKAZI            -->
+        <!-- ================================================================= -->
+        <section id="view-notes" class="hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold">Shaxsiy Konspektlar & Iqtiboslar Arxivi</h2>
+                    <p class="text-sm text-slate-400">Barcha kitoblardan belgilangan iqtiboslar va yozilgan eslatmalar</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="downloadAllNotesMarkdown()" class="px-4 py-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-300 font-semibold text-xs flex items-center gap-1.5">
+                        <i data-lucide="download" class="w-4 h-4"></i> Barchasini .MD Yuklash
+                    </button>
+                    <button onclick="sendAllNotesToTelegram()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center gap-1.5">
+                        <i data-lucide="send" class="w-4 h-4"></i> Telegramga Yuborish
+                    </button>
+                </div>
+            </div>
+
+            <div id="global-notes-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 4-KO'RINISH: STATISTIKA, DARAJALAR VA YUTUQLAR                    -->
+        <!-- ================================================================= -->
+        <section id="view-stats" class="hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold">Mutolaa Statistikasi & Yutuqlar</h2>
+                    <p class="text-sm text-slate-400">O'qish natijalaringizni kuzating, XP yig'ing va Telegramga hisobot yuboring</p>
+                </div>
+                <button onclick="sendStatsToTelegram()" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm flex items-center gap-2 shadow-lg shadow-sky-500/20 self-start">
+                    <i data-lucide="send" class="w-4 h-4"></i> Hisobotni Telegramga Yuborish
+                </button>
+            </div>
+
+            <!-- Daraja (Level) Kartochkasi -->
+            <div class="glass p-6 rounded-3xl border border-amber-500/30 flex flex-col md:flex-row items-center justify-between gap-6">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 shadow-xl">
+                        <i data-lucide="crown" class="w-8 h-8"></i>
+                    </div>
+                    <div>
+                        <span class="text-xs uppercase tracking-wider text-amber-400 font-bold">Joriy unvon</span>
+                        <h3 id="stat-rank-title" class="text-2xl font-extrabold text-white">Yangi Kitobxon</h3>
+                        <p id="stat-xp-detail" class="text-xs text-slate-400">0 XP • Keyingi darajagacha 150 XP</p>
+                    </div>
+                </div>
+                <div class="w-full md:w-1/2 space-y-2">
+                    <div class="flex justify-between text-xs text-slate-300">
+                        <span>Daraja taraqqiyoti</span>
+                        <span id="stat-level-percent" class="text-amber-400 font-bold">0%</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                        <div id="stat-level-bar" class="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4 ta asosiy ko'rsatkich -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="glass p-5 rounded-2xl border border-slate-800">
+                    <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+                        <span>O'qilgan boblar</span>
+                        <i data-lucide="file-text" class="w-4 h-4 text-amber-400"></i>
+                    </div>
+                    <p id="stat-pages" class="text-3xl font-extrabold text-white">0</p>
+                    <p class="text-xs text-emerald-400 mt-1">+15 XP / bob</p>
+                </div>
+
+                <div class="glass p-5 rounded-2xl border border-slate-800">
+                    <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+                        <span>Mutolaa vaqti</span>
+                        <i data-lucide="clock" class="w-4 h-4 text-sky-400"></i>
+                    </div>
+                    <p id="stat-minutes" class="text-3xl font-extrabold text-white">0 daq</p>
+                    <p class="text-xs text-slate-400 mt-1">Pomodoro: <span id="stat-pomodoros">0</span> sessiya</p>
+                </div>
+
+                <div class="glass p-5 rounded-2xl border border-slate-800">
+                    <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+                        <span>Belgilar & Eslatmalar</span>
+                        <i data-lucide="highlighter" class="w-4 h-4 text-emerald-400"></i>
+                    </div>
+                    <p id="stat-notes" class="text-3xl font-extrabold text-white">0</p>
+                    <p class="text-xs text-slate-400 mt-1">Viktorinalar: <span id="stat-quizzes">0</span> ta</p>
+                </div>
+
+                <div class="glass p-5 rounded-2xl border border-slate-800">
+                    <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+                        <span>Telegramga yuborildi</span>
+                        <i data-lucide="send" class="w-4 h-4 text-purple-400"></i>
+                    </div>
+                    <p id="stat-tg-sent" class="text-3xl font-extrabold text-white">0</p>
+                    <p class="text-xs text-slate-400 mt-1">Iqtibos va hisobotlar</p>
+                </div>
+            </div>
+
+            <!-- Haftalik Grafik va Yutuqlar -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-5 glass p-6 rounded-2xl border border-slate-800 space-y-4">
+                    <h3 class="font-bold text-base flex items-center gap-2">
+                        <i data-lucide="bar-chart-2" class="w-5 h-5 text-sky-400"></i> Haftalik Mutolaa Faolligi
+                    </h3>
+                    <div id="weekly-chart-container" class="h-48 flex items-end justify-between gap-2 pt-6 px-2"></div>
+                </div>
+
+                <div class="lg:col-span-7 glass p-6 rounded-2xl border border-slate-800 space-y-4">
+                    <h3 class="font-bold text-base flex items-center gap-2">
+                        <i data-lucide="award" class="w-5 h-5 text-amber-400"></i> Olingan Nishonlar (Achievements)
+                    </h3>
+                    <div id="badges-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- YON PANELLAR (DRAWERS)                                                -->
+    <!-- ===================================================================== -->
+
+    <!-- YON PANEL 1: TIPOGRAFIYA VA MAVZULAR (6 XIL MAVZU + TTS TEZLIGI) -->
+    <div id="settings-drawer" class="fixed inset-y-0 right-0 w-80 max-w-full glass border-l border-slate-800 z-50 transform translate-x-full transition-transform duration-300 p-6 flex flex-col justify-between overflow-y-auto">
+        <div class="space-y-5">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="font-bold text-base flex items-center gap-2">
+                    <i data-lucide="type" class="w-4 h-4 text-amber-400"></i> Tipografiya & Mavzular
+                </h3>
+                <button onclick="toggleDrawer('settings-drawer')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- 6 xil Rang Mavzusi -->
+            <div class="space-y-2">
+                <label class="text-xs font-semibold text-slate-400 uppercase">Sahifa Rangi (6 xil)</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="setReaderTheme('theme-day')" class="p-2 rounded-xl bg-white text-slate-900 font-semibold text-xs border border-slate-300">☀️ Kunduzgi</button>
+                    <button onclick="setReaderTheme('theme-sepia')" class="p-2 rounded-xl bg-[#f6eed9] text-[#3f301d] font-semibold text-xs border border-amber-400">📜 Qog'oz</button>
+                    <button onclick="setReaderTheme('theme-night')" class="p-2 rounded-xl bg-[#131c31] text-slate-200 font-semibold text-xs border border-slate-700">🌙 Tungi</button>
+                    <button onclick="setReaderTheme('theme-oled')" class="p-2 rounded-xl bg-black text-zinc-300 font-semibold text-xs border border-zinc-700">🔋 OLED Qora</button>
+                    <button onclick="setReaderTheme('theme-cyber')" class="p-2 rounded-xl bg-[#02120e] text-emerald-400 font-semibold text-xs border border-emerald-700">💻 Matrix</button>
+                    <button onclick="setReaderTheme('theme-royal')" class="p-2 rounded-xl bg-[#190e2e] text-purple-200 font-semibold text-xs border border-purple-700">👑 Qirollik</button>
+                </div>
+            </div>
+
+            <!-- Shrift O'lchami -->
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs"><span class="text-slate-400 uppercase font-semibold">Shrift o'lchami</span><span id="font-size-val" class="text-amber-400 font-bold">18px</span></div>
+                <input type="range" min="14" max="28" value="18" oninput="setFontSize(this.value)" class="w-full accent-amber-500">
+            </div>
+
+            <!-- Qator oralig'i -->
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs"><span class="text-slate-400 uppercase font-semibold">Qator oralig'i</span><span id="line-height-val" class="text-amber-400 font-bold">1.8</span></div>
+                <input type="range" min="1.3" max="2.4" step="0.05" value="1.8" oninput="setLineHeight(this.value)" class="w-full accent-amber-500">
+            </div>
+
+            <!-- TTS Ovoz tezligi -->
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs"><span class="text-slate-400 uppercase font-semibold">Audiokitob tezligi</span><span id="tts-rate-val" class="text-sky-400 font-bold">1.0x</span></div>
+                <input type="range" min="0.7" max="1.8" step="0.1" value="1.0" oninput="setTTSRate(this.value)" class="w-full accent-sky-500">
+            </div>
+
+            <!-- Shrift Turi -->
+            <div class="space-y-2">
+                <label class="text-xs font-semibold text-slate-400 uppercase">Shrift turi</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="setFontFamily('font-serif')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-serif text-xs">Badiiy</button>
+                    <button onclick="setFontFamily('font-sans')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-sans text-xs">Zamonaviy</button>
+                    <button onclick="setFontFamily('font-mono')" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 font-mono text-xs">Kodli</button>
+                </div>
+            </div>
+
+            <!-- O'qish chizg'ichi -->
+            <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+                <span class="text-xs font-semibold text-slate-300">📏 O'qish chizg'ichi</span>
+                <button onclick="toggleReadingRuler()" id="btn-ruler" class="px-3 py-1 rounded-lg bg-slate-800 text-xs font-semibold text-slate-300">O'chiq</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- YON PANEL 2: MUNDARIJA, BELGILAR VA KONSPEKTLAR -->
+    <div id="notes-drawer" class="fixed inset-y-0 right-0 w-80 sm:w-96 max-w-full glass border-l border-slate-800 z-50 transform translate-x-full transition-transform duration-300 p-6 flex flex-col">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+            <h3 class="font-bold text-base flex items-center gap-2">
+                <i data-lucide="bookmark" class="w-4 h-4 text-amber-400"></i> Boblar & Konspektlar
+            </h3>
+            <button onclick="toggleDrawer('notes-drawer')" class="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-white">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mb-4">
+            <button onclick="exportBookNotesToTelegram()" class="py-2 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/30 text-sky-300 text-xs font-semibold flex items-center justify-center gap-1.5">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i> Telegramga Eksport
+            </button>
+            <button onclick="downloadBookNotesFile()" class="py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> .MD Fayl Yuklash
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto space-y-5 pr-1">
+            <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase mb-2">Boblar / Sahifalar</h4>
+                <div id="drawer-pages-list" class="space-y-1.5"></div>
+            </div>
+
+            <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase mb-2">Xatcho'plar</h4>
+                <div id="drawer-bookmarks-list" class="space-y-2 text-xs"></div>
+            </div>
+
+            <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase mb-2">Rangli Belgilar (Highlights)</h4>
+                <div id="drawer-highlights-list" class="space-y-2 text-xs"></div>
+            </div>
+
+            <div>
+                <h4 class="text-xs font-semibold text-slate-400 uppercase mb-2">Shaxsiy Eslatmalar</h4>
+                <div id="drawer-notes-list" class="space-y-2 text-xs"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODALLAR                                                              -->
+    <!-- ===================================================================== -->
+
+    <!-- MODAL 1: 3D KITOB FLIP PREVIEW (OLD VA ORQA MUQOVA) -->
+    <div id="flip-preview-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden items-center justify-center p-4">
+        <div class="max-w-md w-full space-y-4">
+            <div class="flex justify-between items-center">
+                <span class="text-xs text-amber-300 font-semibold flex items-center gap-1.5"><i data-lucide="rotate-3d" class="w-4 h-4"></i> 3D Kitob Ko'rigi</span>
+                <button onclick="closeModal('flip-preview-modal')" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+
+            <div class="perspective-1500 h-[420px] w-full">
+                <div id="preview-flip-inner" class="flip-card-inner">
+                    <!-- Old Muqova -->
+                    <div id="preview-front" class="absolute inset-0 backface-hidden rounded-3xl p-8 flex flex-col justify-between border border-white/20 shadow-2xl">
+                        <div class="flex justify-between items-center">
+                            <span id="pf-genre" class="px-3 py-1 rounded-full bg-black/30 text-xs font-semibold text-white">Janr</span>
+                            <span id="pf-rating" class="text-sm font-bold text-amber-300">⭐ 5.0</span>
+                        </div>
+                        <div class="text-center space-y-3 my-auto">
+                            <h3 id="pf-title" class="font-display text-3xl font-extrabold text-white">Kitob nomi</h3>
+                            <p id="pf-author" class="text-sm text-white/85 font-medium">Muallif</p>
+                        </div>
+                        <button onclick="document.getElementById('preview-flip-inner').classList.add('is-flipped')" class="w-full py-2.5 rounded-xl bg-black/40 hover:bg-black/60 text-white text-xs font-semibold flex items-center justify-center gap-2 border border-white/15">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Orqa muqovani ko'rish (Annotatsiya)
+                        </button>
+                    </div>
+
+                    <!-- Orqa Muqova -->
+                    <div class="absolute inset-0 backface-hidden flip-card-back glass rounded-3xl p-7 flex flex-col justify-between border border-amber-500/30 shadow-2xl">
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                                <span class="text-xs font-bold text-amber-400 uppercase">Asar haqida qisqacha</span>
+                                <button onclick="document.getElementById('preview-flip-inner').classList.remove('is-flipped')" class="text-xs text-sky-400 hover:underline">← Old muqova</button>
+                            </div>
+                            <p id="pb-summary" class="text-sm text-slate-200 leading-relaxed"></p>
+                            <div class="bg-slate-900/90 rounded-2xl p-3 space-y-1 text-xs text-slate-400">
+                                <p>✍️ <strong class="text-slate-200">Muallif haqida:</strong> <span id="pb-bio"></span></p>
+                                <p>📑 <strong class="text-slate-200">Boblar soni:</strong> <span id="pb-chapters"></span></p>
+                            </div>
+                        </div>
+                        <button id="pb-read-btn" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition flex items-center justify-center gap-2">
+                            <i data-lucide="book-open" class="w-4 h-4"></i> Kitobni O'qishga Kirish
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: TELEGRAM BOT 2-TOMONLAMA SOZLAMALARI -->
+    <div id="telegram-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass max-w-lg w-full rounded-3xl border border-sky-500/30 p-6 sm:p-7 space-y-4 relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal('telegram-modal')" class="absolute top-5 right-5 p-2 rounded-xl bg-slate-800/80 text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-sky-400">
+                    <i data-lucide="bot" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-white">Telegram Bot Integratsiyasi</h3>
+                    <p class="text-xs text-slate-400">Iqtiboslar, AI xulosalar va hisobotlarni botga yuboring</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 text-xs text-slate-300 space-y-1">
+                <p class="font-semibold text-amber-400">📌 Qanday ulanadi?</p>
+                <p>1. <strong>@BotFather</strong> dan olingan <strong>Bot Token</strong> va <strong>@userinfobot</strong> dan olingan <strong>Chat ID</strong> ni kiriting.</p>
+                <p>2. Yoki HTML fayldagi <code class="text-sky-400">TELEGRAM_CONFIG</code> obyektiga yozib qo'ying.</p>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Telegram Bot Token:</label>
+                    <input type="text" id="input-tg-token" placeholder="7123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none text-xs font-mono text-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Chat ID (Shaxsiy ID yoki Kanal @username):</label>
+                    <input type="text" id="input-tg-chatid" placeholder="123456789 yoki @kanal_nomi" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 focus:border-sky-500 focus:outline-none text-xs font-mono text-white">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                <button onclick="saveTelegramConfig()" class="py-2.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i> Saqlash
+                </button>
+                <button onclick="testTelegramConnection()" class="py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i> Test Ulanish
+                </button>
+                <button onclick="fetchTelegramUpdates()" class="py-2.5 px-3 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-300 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Botdan O'qish
+                </button>
+            </div>
+
+            <div id="tg-inbox-box" class="hidden bg-slate-950/90 border border-slate-800 rounded-2xl p-3 space-y-2">
+                <p class="text-[11px] font-semibold text-purple-300">📥 Telegram Botingizga kelgan oxirgi xabarlar:</p>
+                <div id="tg-inbox-list" class="space-y-1.5 max-h-32 overflow-y-auto text-xs text-slate-300"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: AI TEZKOR XULOSA & MINI-VIKTORINA (QUIZ) -->
+    <div id="ai-studio-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass max-w-2xl w-full rounded-3xl border border-purple-500/30 p-6 sm:p-7 space-y-4 relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal('ai-studio-modal')" class="absolute top-5 right-5 p-2 rounded-xl bg-slate-800/80 text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-300">
+                    <i data-lucide="brain-circuit" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-white">AI Adabiy Tahlil & Bilim Viktorinasi</h3>
+                    <p id="ai-studio-subtitle" class="text-xs text-slate-400">Asar xulosasi va savol-javob testi</p>
+                </div>
+            </div>
+
+            <!-- AI Xulosa qismi -->
+            <div id="ai-summary-box" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-xs sm:text-sm text-slate-200 leading-relaxed space-y-2.5"></div>
+
+            <!-- 3 savolli Mini-Viktorina -->
+            <div class="bg-slate-950/90 border border-amber-500/25 rounded-2xl p-4 space-y-3">
+                <h4 class="text-xs font-bold text-amber-400 uppercase flex items-center gap-1.5">
+                    <i data-lucide="help-circle" class="w-4 h-4"></i> Asar yuzasidan 3 ta tezkor savol (+40 XP)
+                </h4>
+                <div id="ai-quiz-container" class="space-y-3"></div>
+                <button onclick="submitBookQuiz()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+                    Javoblarni Tekshirish
+                </button>
+            </div>
+
+            <div class="flex justify-end gap-2">
+                <button onclick="sendSummaryToTelegram()" class="px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center gap-1.5">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i> Xulosani Telegramga Yuborish
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: TEZKOR LUG'AT VA SO'Z TAHLILI -->
+    <div id="dictionary-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass max-w-md w-full rounded-3xl border border-emerald-500/35 p-6 space-y-4 relative">
+            <button onclick="closeModal('dictionary-modal')" class="absolute top-5 right-5 p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400"><i data-lucide="book-a" class="w-5 h-5"></i></div>
+                <h3 class="font-bold text-base text-white">Aqlli Lug'at & Matn Tahlili</h3>
+            </div>
+            <div id="dictionary-result" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 text-xs text-slate-200 space-y-2"></div>
+            <button onclick="sendDictNoteToTelegram()" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5">
+                <i data-lucide="send" class="w-3.5 h-3.5"></i> Lug'at kartochkasini Telegramga yuborish
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL 5: RSVP TEZ O'QISH TRENAJYORI -->
+    <div id="rsvp-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden items-center justify-center p-4">
+        <div class="glass max-w-lg w-full rounded-3xl border border-amber-500/40 p-6 sm:p-8 space-y-5 relative text-center">
+            <button onclick="closeRSVPModal()" class="absolute top-5 right-5 p-2 rounded-xl bg-slate-800/80 text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <div>
+                <span class="px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-semibold">⚡ RSVP Tez O'qish Trenajyori</span>
+                <p class="text-xs text-slate-400 mt-1.5">Markazdagi qizil harfga qarab so'zlarni tez o'qing</p>
+            </div>
+            <div class="bg-slate-950 border-2 border-slate-800 rounded-2xl py-10 px-4 flex items-center justify-center min-h-[130px]">
+                <div id="rsvp-word-display" class="font-mono text-3xl sm:text-5xl font-bold tracking-wide text-white">Tayyor</div>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="rsvp-progress-bar" class="h-full bg-amber-500 transition-all duration-100" style="width: 0%"></div>
+            </div>
+            <div class="space-y-1.5">
+                <div class="flex justify-between text-xs"><span class="text-slate-400">Tezlik:</span><span id="rsvp-wpm-label" class="text-amber-400 font-bold">350 so'z / daqiqa</span></div>
+                <input type="range" id="rsvp-wpm-slider" min="150" max="900" step="25" value="350" oninput="updateRSVPSpeed(this.value)" class="w-full accent-amber-500">
+            </div>
+            <div class="flex items-center justify-center gap-3">
+                <button onclick="toggleRSVPPlay()" id="rsvp-play-btn" class="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-2">
+                    <i data-lucide="play" class="w-4 h-4"></i> Boshlash
+                </button>
+                <button onclick="resetRSVP()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Qaytadan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 6: 5-KANALLI WEB AUDIO STUDIYA MIKSERI -->
+    <div id="sound-mixer-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass max-w-md w-full rounded-3xl border border-emerald-500/30 p-6 space-y-4 relative">
+            <button onclick="closeModal('sound-mixer-modal')" class="absolute top-5 right-5 p-2 rounded-xl bg-slate-800/80 text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400"><i data-lucide="sliders" class="w-5 h-5"></i></div>
+                <div>
+                    <h3 class="text-lg font-bold text-white">5-Kanalli Audio Studiya</h3>
+                    <p class="text-xs text-slate-400">Tabiat tovushlarini aralashtirib o'qing</p>
+                </div>
+            </div>
+            <div class="space-y-3.5">
+                <div class="space-y-1"><div class="flex justify-between text-xs"><span>🌧 Yomg'ir tomchilari</span><span id="vol-rain-val" class="text-emerald-400">0%</span></div><input type="range" min="0" max="100" value="0" oninput="setMixerChannel('rain', this.value)" class="w-full accent-emerald-400"></div>
+                <div class="space-y-1"><div class="flex justify-between text-xs"><span>🔥 Kamin olovi</span><span id="vol-fire-val" class="text-amber-400">0%</span></div><input type="range" min="0" max="100" value="0" oninput="setMixerChannel('fire', this.value)" class="w-full accent-amber-400"></div>
+                <div class="space-y-1"><div class="flex justify-between text-xs"><span>☕ Qahvaxona muhiti</span><span id="vol-cafe-val" class="text-orange-400">0%</span></div><input type="range" min="0" max="100" value="0" oninput="setMixerChannel('cafe', this.value)" class="w-full accent-orange-400"></div>
+                <div class="space-y-1"><div class="flex justify-between text-xs"><span>🍃 Tungi shabada</span><span id="vol-wind-val" class="text-teal-400">0%</span></div><input type="range" min="0" max="100" value="0" oninput="setMixerChannel('wind', this.value)" class="w-full accent-teal-400"></div>
+                <div class="space-y-1"><div class="flex justify-between text-xs"><span>🧠 Binaural Diqqat (40Hz Gamma)</span><span id="vol-binaural-val" class="text-sky-400">0%</span></div><input type="range" min="0" max="100" value="0" oninput="setMixerChannel('binaural', this.value)" class="w-full accent-sky-400"></div>
+            </div>
+            <button onclick="stopAllMixerChannels()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">Barcha tovushlarni o'chirish</button>
+        </div>
+    </div>
+
+    <!-- MODAL 7: POMODORO DIQQAT TAYMERI -->
+    <div id="pomodoro-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass max-w-sm w-full rounded-3xl border border-rose-500/30 p-6 space-y-5 relative text-center">
+            <button onclick="closeModal('pomodoro-modal')" class="absolute top-5 right-5 p-2 rounded-xl bg-slate-800/80 text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <h3 class="text-lg font-bold text-white flex items-center justify-center gap-2"><i data-lucide="timer" class="w-5 h-5 text-rose-400"></i> Pomodoro Mutolaa Taymeri</h3>
+            <div class="py-3">
+                <div id="pomo-timer-display" class="font-mono text-5xl font-extrabold text-white tracking-wider">25:00</div>
+                <p id="pomo-mode-text" class="text-xs text-rose-300 mt-2">Chuqur mutolaa sessiyasi</p>
+            </div>
+            <div class="flex justify-center gap-2">
+                <button onclick="setPomodoroMode(25)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">25 daq (O'qish)</button>
+                <button onclick="setPomodoroMode(5)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">5 daq (Tanaffus)</button>
+            </div>
+            <div class="flex items-center justify-center gap-3">
+                <button onclick="togglePomodoro()" id="pomo-start-btn" class="flex-1 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-xs transition">Boshlash</button>
+                <button onclick="resetPomodoro()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold">Nolga tushirish</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 8: ONLAYN GUTENDEX KUTUBXONASIDAN QIDIRISH VA IMPORT -->
+    <div id="online-import-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass max-w-xl w-full rounded-3xl border border-emerald-500/30 p-6 space-y-4 relative max-h-[88vh] flex flex-col">
+            <button onclick="closeModal('online-import-modal')" class="absolute top-5 right-5 p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <div>
+                <h3 class="text-lg font-bold text-white flex items-center gap-2"><i data-lucide="globe" class="w-5 h-5 text-emerald-400"></i> Jahon Ochiq Kutubxonasi (Gutendex)</h3>
+                <p class="text-xs text-slate-400">Minglab bepul klassik asarlarni qidiring va kutubxonangizga qo'shing</p>
+            </div>
+            <div class="flex gap-2">
+                <input type="text" id="gutendex-query" placeholder="Masalan: Sherlock Holmes, Tolstoy, Dostoevsky, Jules Verne..." class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:border-emerald-500 focus:outline-none">
+                <button onclick="searchOnlineBooks()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">Qidirish</button>
+            </div>
+            <div id="gutendex-results" class="flex-1 overflow-y-auto space-y-2 pr-1 text-xs">
+                <p class="text-slate-500 text-center py-8">Qidiruv tugmasini bosing (masalan: "Sherlock" yoki "Shakespeare")</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 9: SHAXSIY KITOB YUKLASH (.TXT / .MD / .JSON) -->
+    <div id="upload-modal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass max-w-lg w-full rounded-3xl border border-sky-500/30 p-6 sm:p-7 space-y-4 relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal('upload-modal')" class="absolute top-5 right-5 p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+            <h3 class="text-lg font-bold text-white flex items-center gap-2"><i data-lucide="book-plus" class="w-5 h-5 text-sky-400"></i> Shaxsiy Kitob Qo'shish</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Kitob nomi *</label>
+                    <input type="text" id="new-book-title" placeholder="Sarlavha" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:border-sky-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Muallif *</label>
+                    <input type="text" id="new-book-author" placeholder="Muallif" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:border-sky-500 focus:outline-none">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">Muqova rangi</label>
+                    <select id="new-book-color" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:border-sky-500 focus:outline-none">
+                        <option value="from-emerald-600 via-teal-800 to-slate-900|bg-emerald-950">Zumrad Yashil</option>
+                        <option value="from-amber-600 via-orange-800 to-slate-900|bg-amber-950">Oltin Qahrabo</option>
+                        <option value="from-indigo-600 via-blue-900 to-slate-950|bg-indigo-950">Qirollik Ko'k</option>
+                        <option value="from-rose-600 via-purple-900 to-slate-950|bg-rose-950">Yoqut Binafsha</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1">.TXT / .MD / .JSON yuklash</label>
+                    <input type="file" accept=".txt,.md,.json" onchange="handleFileUpload(event)" class="w-full text-xs text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-500/20 file:text-sky-300">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs text-slate-400 mb-1">Kitob matni *</label>
+                <textarea id="new-book-content" rows="5" placeholder="Matnni joylashtiring (har 900 belgi avtomatik bobga bo'linadi)..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white focus:border-sky-500 focus:outline-none"></textarea>
+            </div>
+            <button onclick="createCustomBook()" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition">Saqlash va 3D O'quvchida Ochish</button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT: 16+ KITOB, 3D ANIMATSIYA, AI, AUDIO VA TELEGRAM BOT       -->
+    <!-- ===================================================================== -->
+    <script>
+        /**
+         * ====================================================================
+         * 1. TELEGRAM BOT SOZLAMALARI (SHU YERGA TOKEN VA CHAT_ID YOZING)
+         * ====================================================================
+         */
+        const TELEGRAM_CONFIG = {
+            BOT_TOKEN: "BU_YERGA_BOT_TOKEN_YOZING", // @BotFather bergan Token
+            CHAT_ID: "BU_YERGA_CHAT_ID_YOZING"      // Shaxsiy ID yoki @kanal_username
+        };
+
+        function getTelegramCredentials() {
+            const savedToken = localStorage.getItem('mutolaa_tg_token');
+            const savedChatId = localStorage.getItem('mutolaa_tg_chatid');
+            return {
+                token: (savedToken && savedToken.trim() !== "") ? savedToken.trim() : TELEGRAM_CONFIG.BOT_TOKEN,
+                chatId: (savedChatId && savedChatId.trim() !== "") ? savedChatId.trim() : TELEGRAM_CONFIG.CHAT_ID
+            };
+        }
+
+        function isTelegramConfigured() {
+            const { token, chatId } = getTelegramCredentials();
+            return token && chatId && token !== "BU_YERGA_BOT_TOKEN_YOZING" && chatId !== "BU_YERGA_CHAT_ID_YOZING";
+        }
+
+        function updateTelegramStatusIndicator() {
+            const dot = document.getElementById('tg-status-dot');
+            const { token, chatId } = getTelegramCredentials();
+            document.getElementById('input-tg-token').value = (token !== "BU_YERGA_BOT_TOKEN_YOZING") ? token : "";
+            document.getElementById('input-tg-chatid').value = (chatId !== "BU_YERGA_CHAT_ID_YOZING") ? chatId : "";
+            if (isTelegramConfigured()) {
+                dot.classList.remove('bg-rose-500');
+                dot.classList.add('bg-emerald-400');
+            } else {
+                dot.classList.remove('bg-emerald-400');
+                dot.classList.add('bg-rose-500');
+            }
+        }
+
+        function saveTelegramConfig() {
+            const token = document.getElementById('input-tg-token').value.trim();
+            const chatId = document.getElementById('input-tg-chatid').value.trim();
+            if (!token || !chatId) {
+                showToast("Bot Token va Chat ID maydonlarini to'ldiring!", "error");
+                return;
+            }
+            localStorage.setItem('mutolaa_tg_token', token);
+            localStorage.setItem('mutolaa_tg_chatid', chatId);
+            updateTelegramStatusIndicator();
+            showToast("Telegram Bot sozlamalari saqlandi! ✅", "success");
+            closeModal('telegram-modal');
+        }
+
+        async function sendMessageToTelegram(text) {
+            if (!isTelegramConfigured()) {
+                showToast("Avval Telegram Bot Token va Chat ID ni kiriting!", "warning");
+                openModal('telegram-modal');
+                return false;
+            }
+            const { token, chatId } = getTelegramCredentials();
+            try {
+                const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ chat_id: chatId, text: text, parse_mode: 'HTML' })
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    appState.stats.tgSent += 1;
+                    addXP(15);
+                    saveAppState();
+                    return true;
+                } else {
+                    showToast(`Telegram xatosi: ${data.description}`, "error");
+                    return false;
+                }
+            } catch (e) {
+                showToast("Internet yoki Bot Tokenni tekshiring!", "error");
+                return false;
+            }
+        }
+
+        async function testTelegramConnection() {
+            const t = document.getElementById('input-tg-token').value.trim();
+            const c = document.getElementById('input-tg-chatid').value.trim();
+            if (t && c) {
+                localStorage.setItem('mutolaa_tg_token', t);
+                localStorage.setItem('mutolaa_tg_chatid', c);
+                updateTelegramStatusIndicator();
+            }
+            showToast("Telegram bot tekshirilmoqda...", "info");
+            const ok = await sendMessageToTelegram(`📚 <b>Mutolaa 3D — Katta KiberKutubxona</b>\n\n✅ Bot muvaffaqiyatli ulandi! Endi 16+ kitobdan iqtiboslar, AI xulosalar va hisobotlarni shu yerga yuborishingiz mumkin.`);
+            if (ok) showToast("Test xabar Telegramga yuborildi! 🎉", "success");
+        }
+
+        async function fetchTelegramUpdates() {
+            if (!isTelegramConfigured()) {
+                showToast("Avval Bot Tokenni kiriting!", "warning");
+                return;
+            }
+            const { token } = getTelegramCredentials();
+            try {
+                const res = await fetch(`https://api.telegram.org/bot${token}/getUpdates?limit=6`);
+                const data = await res.json();
+                const box = document.getElementById('tg-inbox-box');
+                const list = document.getElementById('tg-inbox-list');
+                box.classList.remove('hidden');
+                if (data.ok && data.result.length > 0) {
+                    list.innerHTML = data.result.reverse().map(u => {
+                        const txt = u.message?.text || "(Matnsiz xabar)";
+                        const from = u.message?.from?.first_name || "Foydalanuvchi";
+                        return `<div class="p-2 rounded-lg bg-slate-900 border border-slate-800"><span class="text-sky-400 font-semibold">${from}:</span> ${txt}</div>`;
+                    }).join('');
+                    showToast("Botdagi xabarlar yangilandi!", "success");
+                } else {
+                    list.innerHTML = `<p class="text-slate-500 italic">Botingizga hali xabar yozilmagan.</p>`;
+                }
+            } catch (e) {
+                showToast("Xabarlarni yuklashda xatolik!", "error");
+            }
+        }
+
+        // ====================================================================
+        // 2. 16 TA BOYITILGAN, KO'P BOBLI KITOBLAR BAZASI
+        // ====================================================================
+        const DEFAULT_BOOKS = [
+            {
+                id: 1, title: "O'tkan kunlar", author: "Abdulla Qodiriy", genre: "Klassika", rating: 5.0,
+                bio: "O'zbek romanchiligi asoschisi (1894–1938).",
+                color: "from-amber-600 via-orange-800 to-slate-950", spineColor: "bg-amber-900",
+                summary: "Otabek va Kumushbibining pok muhabbati hamda XIX asr Turkiston ijtimoiy hayoti haqidagi o'lmas roman.",
+                quiz: [
+                    { q: "Asarning bosh qahramonlari kimlar?", opts: ["Otabek va Kumushbibi", "Anvar va Ra'no", "Bobur va Xonzoda"], ans: 0 },
+                    { q: "Voqealar qaysi shaharlarda kechadi?", opts: ["Toshkent va Marg'ilon", "Buxoro va Xiva", "Samarqand va Termiz"], ans: 0 },
+                    { q: "Muallif kim?", opts: ["Abdulla Qodiriy", "Cho'lpon", "Oybek"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Marg'ilon saroyida", text: "1264-inchi hijriy, dalv oyining o'n yettinchisi, qishki kunlarning biri, quyosh botqan, tevarakdan shom azoni eshitiladir. Darbozasi sharqi-janubiyga qaratib qurilg'an bu dong'dor saroyni Toshkent, Samarqand va Buxoro savdogarlari egallaganlar.\n\nSaroyning to'rida boshqalarg'a qarag'anda ko'rkamrak bir hujra: qip-qizil gilam, ipak va adras ko'rpalar solingan, sham' yonib turibdi. Og'ir tabi'atlik, kelishgan yigit Otabek o'z do'sti Rahmat bilan suhbatlashib o'tirar edi." },
+                    { chapter: "2-bob. Ariq bo'yidagi uchrashuv", text: "Ariq bo'yidagi salqin bog' ichida suvning shildirashi kishiga orom bag'ishlar edi. Otabek ariq labida o'tirar ekan, nogahon suv bo'yiga kelgan bir qizga ko'zi tushdi. Qizning qora sochlari ikki o'rim bo'lib yelkasidan tushgan, tim qora ko'zlari tong yulduzidek porlar edi.\n\nOtabek bir zum nafas olishni ham unutdi. Bu Kumushbibi edi — ikki qalb o'rtasidagi abadiy muhabbat aynan shu lahzadan boshlandi." },
+                    { chapter: "3-bob. Sadoqat maktubi", text: "Kumushbibi qo'lidagi maktubni yuragiga bosar ekan, ko'zlaridan marjon-marjon yoshlar dumaladi. Har bir satrda Otabekning samimiy sog'inchi, sadoqati va pok tuyg'ulari aks etgan edi. Chin muhabbat masofalar va fitnalardan ustun ekanligi yana bir bor namoyon bo'ldi." }
+                ]
+            },
+            {
+                id: 2, title: "Mehrobdan chayon", author: "Abdulla Qodiriy", genre: "Klassika", rating: 4.9,
+                bio: "Abdulla Qodiriyning Qo'qon xonligi davri haqidagi mashhur asari.",
+                color: "from-rose-700 via-red-900 to-slate-950", spineColor: "bg-rose-950",
+                summary: "Xon saroyidagi adolatsizlikka qarshi chiqqan sadoqatli kotib Anvar va oqila qiz Ra'noning muhabbati.",
+                quiz: [
+                    { q: "Asar bosh qahramonlari kimlar?", opts: ["Anvar va Ra'no", "Otabek va Zaynab", "Santyago va Fotima"], ans: 0 },
+                    { q: "Anvar saroyda qanday lavozimda ishlagan?", opts: ["Bosh munshiy (kotib)", "Lashkarboshi", "Tabib"], ans: 0 },
+                    { q: "Voqealar qaysi xonlikda bo'lib o'tadi?", opts: ["Qo'qon xonligi", "Xiva xonligi", "Buxoro amirligi"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Solih maxdum maktabi", text: "Qo'qonning eski mahallalaridan birida Solih maxdumning maktabxonasi joylashgan edi. Bu yerda yetim qolgan Anvar o'zining o'tkir zehni, husnixati va odobi bilan barchani hayratga solar, maxdumning qizi Ra'no esa ilm va she'riyatga chanqoq qiz bo'lib voyaga yetar edi." },
+                    { chapter: "2-bob. O'rdadagi sinov", text: "Anvar o'z bilimi tufayli Xudoyorxon saroyida bosh munshiy darajasiga ko'tarildi. Biroq saroydagi hasadgo'y amaldorlar va riyokor ulamolar halol yigitga qarshi fitna uyushtira boshladilar. Anvar mansab va boylikdan ko'ra vijdon va muhabbatni ustun qo'ydi." },
+                    { chapter: "3-bob. Jasorat va ozodlik", text: "Do'sti Safar bo'zchi va sodiq yigitlar yordamida Anvar o'lim jazosidan qutulib, Ra'no bilan birga Toshkent sari yo'l oldi. Mehrobdan chiqqan chayonlar zulmi ularni sindira olmadi — haqiqat va sadoqat g'alaba qozondi." }
+                ]
+            },
+            {
+                id: 3, title: "Sariq devni minib", author: "Xudoyberdi To'xtaboyev", genre: "Fantastika", rating: 5.0,
+                bio: "O'zbek bolalar va sarguzasht adabiyotining ustasi (1932–2021).",
+                color: "from-yellow-500 via-amber-700 to-slate-900", spineColor: "bg-yellow-800",
+                summary: "Sehrli qalpoqchani topib olgan sho'x va beg'ubor bola Hoshimjonning ajoyib sarguzashtlari.",
+                quiz: [
+                    { q: "Hoshimjon topib olgan sehrli buyum nima?", opts: ["Sehrli qalpoqcha", "Uchar gilam", "Sehrli uzuk"], ans: 0 },
+                    { q: "Hoshimjon qanday xulosa chiqaradi?", opts: ["Bilimsiz sehr ham yordam bermaydi", "Maktabga bormaslik kerak", "Faqat uxlash kerak"], ans: 0 },
+                    { q: "Asar muallifi kim?", opts: ["Xudoyberdi To'xtaboyev", "G'afur G'ulom", "O'tkir Hoshimov"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Sehrli qalpoqcha", text: "Ismi-sharifim Hoshimjon Ro'ziyev. Maktabda dars tayyorlashdan ko'ra ko'chada to'p tepishni yaxshi ko'rardim. Bir kuni eski sandiq ichidan g'aroyib bir qalpoqcha topib oldim. Uni boshimga kiyishim bilan ko'zga ko'rinmas bo'lib qoldim!" },
+                    { chapter: "2-bob. Agronom Hoshimjon", text: "Sehrli qalpoqcha yordamida o'zimni katta olim va agronom qilib ko'rsatmoqchi bo'ldim. Lekin bilim bo'lmagach, hatto sehr ham ish bermas ekan — g'o'za bilan begona o'tni ajrata olmay kulgiga qoldim." },
+                    { chapter: "3-bob. Haqiqiy sehr — bilimda", text: "Boshimdan o'tgan ko'plab kulgili va xatarli voqealardan so'ng tushundimki, dunyodagi eng kuchli sehrli qalpoqcha — bu insonning o'z aqli, mehnati va kitoblardan olgan bilimi ekan!" }
+                ]
+            },
+            {
+                id: 4, title: "Yulduzli tunlar", author: "Pirimqul Qodirov", genre: "Tarixiy", rating: 4.9,
+                bio: "O'zbekiston xalq yozuvchisi, tarixiy romanlar ustasi (1928–2010).",
+                color: "from-indigo-600 via-blue-900 to-slate-950", spineColor: "bg-indigo-950",
+                summary: "Buyuk sarkarda, davlat arbobi va shoir Zahiriddin Muhammad Boburning shonli va mashaqqatli hayoti.",
+                quiz: [
+                    { q: "Bobur necha yoshida taxtga o'tirgan?", opts: ["12 yoshida", "20 yoshida", "16 yoshida"], ans: 0 },
+                    { q: "Boburning mashhur memuar asari qaysi?", opts: ["Boburnoma", "Xamsa", "Qutadg'u bilig"], ans: 0 },
+                    { q: "Bobur qaysi shaharda tug'ilgan?", opts: ["Andijon", "Samarqand", "Hirot"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Andijon bahori", text: "1494-yil may oyi. Andijon bog'larida o'riklar pishgan, Bog'i Shamolning baland ayvonidan Farg'ona vodiysi kaftdek ko'rinib turar edi. O'n ikki yoshli Zahiriddin Muhammad Bobur otasi vafotidan so'ng Andijon taxtiga o'tirdi." },
+                    { chapter: "2-bob. Samarqand va Hirot", text: "Yosh hukmdor Samarqandni uch bor egalladi, ammo taqdir taqozosi bilan ona yurtidan uzoqlashishga majbur bo'ldi. Yo'l mashaqqatlari orasida ham Bobur qo'lidan qalamini va qilichini qo'ymadi." },
+                    { chapter: "3-bob. Boburnoma nuri", text: "Hindiston saltanatiga asos solgan Bobur tunlari sham yorug'ida o'zining mashhur 'Boburnoma' asarini bitar, Andijon qovunlari va Vatan havosini sog'inib g'azallar yozar edi." }
+                ]
+            },
+            {
+                id: 5, title: "Dunyoning ishlari", author: "O'tkir Hoshimov", genre: "Klassika", rating: 5.0,
+                bio: "O'zbekiston xalq yozuvchisi, qalbshunos adib (1941–2013).",
+                color: "from-emerald-600 via-teal-800 to-slate-950", spineColor: "bg-emerald-950",
+                summary: "Ona mehri, bolalik xotiralari va insoniy mehr-oqibat haqidagi yurakni larzaga soluvchi qissa.",
+                quiz: [
+                    { q: "Asar kimning xotirasiga bag'ishlangan?", opts: ["Onaga", "Do'stga", "Ustozga"], ans: 0 },
+                    { q: "Asardagi mashhur novellalardan biri qaysi?", opts: ["Oq, oydin kechalar", "Sirli sandiq", "Qora qush"], ans: 0 },
+                    { q: "Muallif kim?", opts: ["O'tkir Hoshimov", "Said Ahmad", "Tohir Malik"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Alla", text: "Dunyoda hech bir kuy ona allasidek mayin va sehrli emas. Onam tunlari beshik tebratib aytgan allalar mening qalbimda umrbod mehr va yaxshilik urug'ini ekib ketdi." },
+                    { chapter: "2-bob. Gilam paypoq", text: "Qishning qahraton kunlarida oyoqlarim sovqotmasin deb onam tuni bilan uxlamay jun ipdan gilam paypoq to'qib chiqardilar. Ona qalbi farzandi uchun har qanday mashaqqatga tayyor." },
+                    { chapter: "3-bob. Iltijo", text: "Onalar farzandlaridan hech narsa talab qilmaydilar — faqat bir og'iz shirin so'z va yo'qlab kelishimizni kutadilar. Onangiz hayot bo'lsa, bugunoq qo'llarini o'pib duosini oling." }
+                ]
+            },
+            {
+                id: 6, title: "Ikki eshik orasi", author: "O'tkir Hoshimov", genre: "Psixologiya & Rivojlanish", rating: 4.9,
+                bio: "Inson ruhiyati va urush yillari matonatini yoritgan yirik roman.",
+                color: "from-cyan-700 via-slate-800 to-slate-950", spineColor: "bg-cyan-950",
+                summary: "Inson umri — tug'ilish va o'lim degan ikki eshik orasidagi sinov, vijdon va halollik yo'li ekanligi haqida.",
+                quiz: [
+                    { q: "'Ikki eshik orasi' nimani anglatadi?", opts: ["Inson umrini", "Ikki uy o'rtasini", "Ikki shaharni"], ans: 0 },
+                    { q: "Asarda qaysi davr voqealari tasvirlangan?", opts: ["Ikkinchi jahon urushi va undan keyingi yillar", "Amir Temur davri", "XXI asr"], ans: 0 },
+                    { q: "Asosiy g'oya nima?", opts: ["Vijdon va halollik", "Boylik to'plash", "Sayohat"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Oqsoqol hikmati", text: "Odamzod dunyoga bir eshikdan kiradi-yu, ikkinchi eshikdan chiqib ketadi. Shu ikki eshik orasida qilgan savobing, halol mehnating va odamlarga qoldirgan yaxshi noming qoladi." },
+                    { chapter: "2-bob. Front ortidagi matonat", text: "Urush yillarida qishloq ahli bir burda nonni baham ko'rib, frontga g'alla yuborar, Kimsan va Muzaffar kabi yoshlar mardlik namunasini ko'rsatar edilar." },
+                    { chapter: "3-bob. Vijdon tarozisi", text: "Har bir inson o'z amallari uchun avvalo o'z vijdoni oldida javob beradi. To'g'rilik va mehr hech qachon zoye ketmaydi." }
+                ]
+            },
+            {
+                id: 7, title: "Alkimyogar", author: "Paulo Koelo", genre: "Psixologiya & Rivojlanish", rating: 4.9,
+                bio: "Braziliyalik mashhur yozuvchi va faylasuf.",
+                color: "from-yellow-600 via-amber-800 to-stone-950", spineColor: "bg-yellow-950",
+                summary: "O'z taqdiri va orzusi ortidan Misr ehromlari sari yo'l olgan cho'pon Santyagoning falsafiy sayohati.",
+                quiz: [
+                    { q: "Bosh qahramonning ismi nima?", opts: ["Santyago", "Melchisedek", "Piter"], ans: 0 },
+                    { q: "Asarning mashhur hikmati qaysi?", opts: ["Chin dildan istasang, butun Koinot yordam beradi", "Hech qachon sayohat qilma", "Orzular aldaydi"], ans: 0 },
+                    { q: "Santyago xazinani qayerdan topadi?", opts: ["O'z vatanidagi eski cherkov ostidan", "Dengiz tubidan", "Parijdan"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. O'z Taqdiring", text: "Keksa donishmand Melchisedek yigitga shunday dedi: 'Agar sen biror narsani chin dildan istasang, butun Koinot sening orzuing amalga oshishi uchun yordam beradi.' Santyago qo'ylarini sotib, noma'lum yurtlar sari yo'lga chiqdi." },
+                    { chapter: "2-bob. Sahro Alkimyogari", text: "Sahroda uchrashgan Alkimyogar yigitga shunday o'git berdi: 'Qalbingga quloq sol. Chunki qalbing qayerda bo'lsa, xazinang ham o'sha yerdadir. Mag'lubiyatdan qo'rqish — mag'lubiyatning o'zidan ham yomonroqdir.'" },
+                    { chapter: "3-bob. Xazinaning siri", text: "Misr ehromlari yonida sinovlardan o'tgan Santyago haqiqiy xazina u yo'lga chiqqan joyda ekanini angladi — ammo bu sayohat unga donolik va muhabbat ato etdi." }
+                ]
+            },
+            {
+                id: 8, title: "Atom odatlar", author: "Jeyms Klir", genre: "Psixologiya & Rivojlanish", rating: 5.0,
+                bio: "Odatlar shakllanishi va samaradorlik bo'yicha xalqaro ekspert.",
+                color: "from-emerald-500 via-green-800 to-slate-950", spineColor: "bg-emerald-900",
+                summary: "Har kuni 1 foizga yaxshilanish orqali hayotda ulkan o'zgarishlar yasashning 4 ta oltin qonuni.",
+                quiz: [
+                    { q: "Har kuni 1% yaxshilansangiz bir yilda necha barobar o'sasiz?", opts: ["37 barobar", "2 barobar", "10 barobar"], ans: 0 },
+                    { q: "Odat shakllanishining birinchi qonuni nima?", opts: ["Uni ko'zga tashlanadigan qiling", "Uni yashiring", "Unuting"], ans: 0 },
+                    { q: "Eng kuchli o'zgarish nimadan boshlanadi?", opts: ["Shaxsiyat (Identity) o'zgarishidan", "Faqat orzu qilishdan", "Boshqalarni kutishdan"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. 1 Foiz Qoidasi", text: "Agar siz har kuni o'zingizni atigi 1 foizga yaxshilab borsangiz, bir yil oxirida 37 barobar kuchliroq bo'lasiz. Odatlar — o'z-o'zini takomillashtirishning murakkab foizlaridir." },
+                    { chapter: "2-bob. 4 Oltin Qonun", text: "Yaxshi odatni shakllantirish uchun: 1) Uni ko'rinadigan qiling; 2) Uni jozibador qiling; 3) Uni oson qiling (2 daqiqa qoidasi); 4) Uni yoqimli qiling." },
+                    { chapter: "3-bob. Tizimlar maqsaddan ustun", text: "G'oliblar ham, mag'lublar ham bir xil maqsad qo'yadilar. Farq faqat kundalik tizimda. Har kuni 10 sahifa kitob o'qish tizimi sizni bir yilda 15 ta kitob o'qigan insonga aylantiradi." }
+                ]
+            },
+            {
+                id: 9, title: "Kichkina shahzoda", author: "Antuan de Sent-Ekzyuperi", genre: "Klassika", rating: 5.0,
+                bio: "Fransuz uchuvchisi, yozuvchi va shoir (1900–1944).",
+                color: "from-sky-500 via-blue-800 to-slate-950", spineColor: "bg-sky-900",
+                summary: "Kattalar unutib qo'ygan samimiyat, do'stlik va mas'uliyat haqidagi butun dunyoga mashhur falsafiy ertak.",
+                quiz: [
+                    { q: "Tulki Kichkina shahzodaga qanday sirni aytadi?", opts: ["Faqat yurak bilangina to'g'ri ko'rish mumkin", "Oltin hamma narsadan muhim", "Kattalar har doim haq"], ans: 0 },
+                    { q: "Kichkina shahzoda o'z sayyorasida nimani parvarish qiladi?", opts: ["Atirgulni", "Olma daraxtini", "Kaktusni"], ans: 0 },
+                    { q: "Muallif kim?", opts: ["Antuan de Sent-Ekzyuperi", "Viktor Gyugo", "Jyul Vern"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Sahrodagi uchrashuv", text: "Sahroi Kabirda samolyotim buzilib qolganida meni ingichka ovoz uyg'otib yubordi: 'Iltimos, menga qo'zichoq chizib ber!' Qarshimda B-612 asteroididan kelgan oltin sochli Kichkina shahzoda turar edi." },
+                    { chapter: "2-bob. Tulki bilan suhbat", text: "'Eng asosiy narsani ko'z bilan ko'rib bo'lmaydi, faqat yurak bilangina to'g'ri ko'rish mumkin,' dedi tulki. 'Sen o'zing qo'lga o'rgatgan narsalar uchun hamisha javobgarsan.'" },
+                    { chapter: "3-bob. Yulduzlar kulgusi", text: "Tunda osmonga qaraganingda barcha yulduzlar senga kulib boqayotgandek tuyuladi, chunki ulardan birida sening do'sting yashaydi." }
+                ]
+            },
+            {
+                id: 10, title: "1984", author: "Jorj Oruell", genre: "Fantastika", rating: 4.9,
+                bio: "Ingliz yozuvchisi va publitsisti (1903–1950).",
+                color: "from-zinc-700 via-red-950 to-black", spineColor: "bg-red-950",
+                summary: "Totalitar nazorat, fikr erkinligi va insonning o'z aqlini saqlab qolish kurashi haqidagi mashhur antiutopiya.",
+                quiz: [
+                    { q: "Asardagi bosh qahramon kim?", opts: ["Uinston Smit", "Gari Seldon", "Raskolnikov"], ans: 0 },
+                    { q: "Plakatlarda qaysi yozuv bor edi?", opts: ["Katta Og'a seni kuzatmoqda", "Xush kelibsiz", "Erkinlik abadiy"], ans: 0 },
+                    { q: "Uinston qayerda ishlagan?", opts: ["Haqiqat vazirligida", "Kutubxonada", "Zavodda"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Katta Og'a", text: "Aprel oyining sovuq kuni edi, soat o'n uchni urdi. Uinston Smit shamoldan qochib shisha eshikdan ichkariga kirdi. Devordagi ulkan plakatda: 'KATTA OG'A SENI KUZATMOQDA' degan yozuv ko'zga tashlanardi." },
+                    { chapter: "2-bob. Yashirin kundalik", text: "Teleekran ko'rinmaydigan burchakka o'tirib, Uinston qadimiy daftarga o'z fikrlarini yoza boshladi. Erkin fikrlash jinoyat hisoblangan dunyoda haqiqatni saqlab qolish eng katta jasorat edi." },
+                    { chapter: "3-bob. Ikki karra ikki — to'rt", text: "'Erkinlik — bu ikki karra ikki to'rt ekanligini ochiq aytish huquqidir. Agar shu huquq berilsa, qolgan barcha narsa o'z-o'zidan iziga tushadi,' deb yozdi Uinston." }
+                ]
+            },
+            {
+                id: 11, title: "Shaytanat", author: "Tohir Malik", genre: "Detektiv", rating: 4.9,
+                bio: "O'zbekiston xalq yozuvchisi, detektiv va ma'rifiy asarlar ustasi.",
+                color: "from-slate-700 via-purple-950 to-black", spineColor: "bg-purple-950",
+                summary: "Jinoyat olami, adolat va halol insonlarning qorong'u kuchlarga qarshi kurashi haqidagi mashhur detektiv roman.",
+                quiz: [
+                    { q: "Asarning mashhur qahramonlaridan biri kim?", opts: ["Asadbek", "Otabek", "Santyago"], ans: 0 },
+                    { q: "Asarda qanday janr ustunlik qiladi?", opts: ["Detektiv va psixologik drama", "Ertak", "Ilmiy-fantastika"], ans: 0 },
+                    { q: "Muallif kim?", opts: ["Tohir Malik", "Xudoyberdi To'xtaboyev", "Pirimqul Qodirov"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Qorong'u ko'chalar", text: "Shahar tun qo'yniga cho'kkanida ko'rinmas olamning o'z qonunlari ishga tushadi. Asadbek o'z atrofidagi odamlarning har bir qadamini sinchkovlik bilan kuzatar, ammo qalbining tubida halollik va tinchlik sog'inchi yashar edi." },
+                    { chapter: "2-bob. Tergovchi Elchin", text: "Haqiqatni yuzaga chiqarishga bel bog'lagan Elchin hech qanday tahdidlardan qo'rqmay jinoyat zanjirining uchini topishga kirishdi. Har bir dalil katta sirning pardasini ochar edi." },
+                    { chapter: "3-bob. Tanlov va oqibat", text: "Shaytanat botqog'iga kirish oson, ammo undan pok chiqish mushkul. Inson har qanday vaziyatda ham adolat va vijdon tomonida turishi kerak." }
+                ]
+            },
+            {
+                id: 12, title: "Kecha va kunduz", author: "Abdulhamid Cho'lpon", genre: "Klassika", rating: 5.0,
+                bio: "O'zbek jadid adabiyotining yirik namoyandasi va shoir (1897–1938).",
+                color: "from-teal-600 via-cyan-900 to-slate-950", spineColor: "bg-teal-950",
+                summary: "Zebi va Miryoqub taqdiri orqali millat uyg'onishi, ma'rifat va erkinlik g'oyalarini tarannum etgan shoh asar.",
+                quiz: [
+                    { q: "Asarning bosh qahramoni bo'lgan go'zal ovozli qiz kim?", opts: ["Zebi", "Kumush", "Ra'no"], ans: 0 },
+                    { q: "Cho'lpon qaysi harakat vakili?", opts: ["Jadidchilik", "Futurizm", "Syurrealizm"], ans: 0 },
+                    { q: "Asar nomi nima?", opts: ["Kecha va kunduz", "Yulduzli tunlar", "O'tkan kunlar"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Bahor nafasi", text: "Bahor kelib bog'lar gullaganida yosh Zebi o'zining jarangdor va maftunkor ovozi bilan dugonalarini quvontirar edi. Uning orzulari osmondek beg'ubor va keng edi." },
+                    { chapter: "2-bob. Ma'rifat nuri", text: "Jadid ziyolilari xalqni jaholatdan qutqarishning yagona yo'li — yangi maktablar ochish, ilm-fan o'rganish va dunyo bilan hamnafas bo'lish ekanini ta'kidlar edilar." },
+                    { chapter: "3-bob. Tong sari", text: "Har qanday qorong'u kechadan so'ng albatta yorug' kunduz keladi. Ma'rifat nuri xalq qalbini uyg'otishga qodir." }
+                ]
+            },
+            {
+                id: 13, title: "Sapiens: Insoniyat tarixi", author: "Yuval Noa Harari", genre: "Tarixiy", rating: 4.9,
+                bio: "Tarixchi professor va xalqaro bestseller muallifi.",
+                color: "from-orange-500 via-amber-800 to-slate-950", spineColor: "bg-orange-950",
+                summary: "Insoniyatning ibtidoiy davrdan kognitiv, qishloq xo'jaligi va ilmiy inqiloblargacha bo'lgan hayratlanarli yo'li.",
+                quiz: [
+                    { q: "Homo Sapiensni boshqa turlardan ustun qilgan asosiy omil nima?", opts: ["Kognitiv inqilob va jamoaviy hamkorlik", "Jismoniy kuch", "Qanotlar"], ans: 0 },
+                    { q: "Ilmiy inqilob nimani tan olishdan boshlandi?", opts: ["'Men bilmayman' deyishdan", "Hamma narsani bilamiz deyishdan", "Kitoblarni yoqishdan"], ans: 0 },
+                    { q: "Muallif kim?", opts: ["Yuval Noa Harari", "Stiven Xoking", "Karl Sagan"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Kognitiv inqilob", text: "Bundan 70 ming yil avval Homo Sapiens tafakkurida ulkan sakrash yuz berdi. Til va tasavvur tufayli minglab odamlar bir g'oya atrofida birlashib, buyuk sivilizatsiyalar qura boshladilar." },
+                    { chapter: "2-bob. Yozuv va pullar", text: "Shumerliklar loy taxtachalarga yozuvni kashf etganlarida insoniyat xotirasi abadiylashdi. Bilim avloddan avlodga o'tib, taraqqiyotni tezlashtirdi." },
+                    { chapter: "3-bob. Ilmiy inqilob", text: "So'nggi 500 yilda insoniyat 'Biz hali ko'p narsani bilmaymiz, keling tajriba qilib o'rganamiz' degan tamoyil asosida koinot sirlarini ochishga kirishdi." }
+                ]
+            },
+            {
+                id: 14, title: "Boy ota, kambag'al ota", author: "Robert Kiyosaki", genre: "Biznes", rating: 4.8,
+                bio: "Moliyaviy savodxonlik bo'yicha dunyoga mashhur muallif va tadbirkor.",
+                color: "from-violet-600 via-purple-900 to-slate-950", spineColor: "bg-violet-950",
+                summary: "Pulning ishlash qonunlari, aktiv va passivlar farqi hamda moliyaviy erkinlikka erishish saboqlari.",
+                quiz: [
+                    { q: "Aktiv nima?", opts: ["Cho'ntagingizga pul olib kiradigan narsa", "Cho'ntagingizdan pul oladigan narsa", "Kredit kartasi"], ans: 0 },
+                    { q: "Boylar nima uchun ishlaydi?", opts: ["O'rganish va aktiv yaratish uchun", "Faqat oylik maosh uchun", "Dam olish uchun"], ans: 0 },
+                    { q: "Muallif kim?", opts: ["Robert Kiyosaki", "Uorren Baffet", "Ilon Mask"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Boylar pul uchun ishlamaydi", text: "Ko'pchilik odamlar pul uchun ishlaydi, boylar esa pulni o'zlari uchun ishlashga majbur qiladilar. Eng katta sarmoya — bu sizning o'z miyangiz va moliyaviy bilimingizdir." },
+                    { chapter: "2-bob. Aktiv va Passiv farqi", text: "Qoida juda oddiy: Aktiv — cho'ntagingizga pul olib kiradi. Passiv — cho'ntagingizdan pul chiqarib ketadi. Boy bo'lishni istasangiz, umringiz davomida aktivlar to'plang." },
+                    { chapter: "3-bob. O'zingizga birinchi to'lang", text: "Har qanday daromad olganingizda avvalo kelajagingiz va sarmoya uchun ma'lum foizni ajrating, shundan so'ng xarajatlarni rejalashtiring." }
+                ]
+            },
+            {
+                id: 15, title: "Usta va Margarita", author: "Mixail Bulgakov", genre: "Fantastika", rating: 4.9,
+                bio: "XX asr jahon adabiyotining eng sirli va betakror yozuvchisi.",
+                color: "from-fuchsia-700 via-rose-950 to-black", spineColor: "bg-fuchsia-950",
+                summary: "Qo'lyozmalar yonmasligi, chin muhabbat qudrati va ezgulik bilan yovuzlik kurashi haqidagi falsafiy-mistik roman.",
+                quiz: [
+                    { q: "Asardagi mashhur ibora qaysi?", opts: ["Qo'lyozmalar yonmaydi", "Vaqt — pul", "Hamma narsa o'tkinchi"], ans: 0 },
+                    { q: "Ustaning sodiq sevgilisi kim?", opts: ["Margarita", "Anna", "Natasha"], ans: 0 },
+                    { q: "Muallif kim?", opts: ["Mixail Bulgakov", "Lev Tolstoy", "Anton Chexov"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Patriarx ko'lida", text: "Bahorning issiq oqshomida Patriarx ko'li xiyobonida g'aroyib notanish kimsa paydo bo'ldi. U taqdir, adolat va inson qalbining sirlari haqida kutilmagan bashoratlar qildi." },
+                    { chapter: "2-bob. Qo'lyozmalar yonmaydi", text: "Usta o'zining buyuk asarini tushkunlikka tushib olovga tashlaganida, sirli mehmon jilmayib shunday dedi: 'Qo'lyozmalar yonmaydi!' Chin san'at va haqiqat abadiydir." },
+                    { chapter: "3-bob. Sadoqat mukofoti", text: "Margaritaning fidokorona muhabbati Usta va uning asarini qutqarib qoldi. Ular abadiy tinchlik va ijod maskaniga yo'l oldilar." }
+                ]
+            },
+            {
+                id: 16, title: "Kiber-Ufq: 2099", author: "Mutolaa AI Studiya", genre: "Fantastika", rating: 4.8,
+                bio: "Kelajak texnologiyalari va sun'iy intellekt haqidagi original kiberpank roman.",
+                color: "from-emerald-500 via-cyan-800 to-slate-950", spineColor: "bg-cyan-950",
+                summary: "2099-yil Neo-Toshkent megapolisida qadimiy qo'lyozmalar kutubxonasini raqamli virusdan qutqargan yosh muhandis qissasi.",
+                quiz: [
+                    { q: "Voqealar nechanchi yilda sodir bo'ladi?", opts: ["2099-yilda", "1999-yilda", "2020-yilda"], ans: 0 },
+                    { q: "Qahramon nimani himoya qiladi?", opts: ["Qadimiy bilimlar kutubxonasini", "Oltin konini", "Kosmik kemani"], ans: 0 },
+                    { q: "Shahar nomi nima?", opts: ["Neo-Toshkent", "Neo-Tokio", "Atlantida"], ans: 0 }
+                ],
+                pages: [
+                    { chapter: "1-bob. Neo-Toshkent chiroqlari", text: "2099-yil. Osmonga tutashgan shisha minoralar va uchar tramvaylar shahri Neo-Toshkent uzra neon yomg'iri yog'ardi. Yosh kiber-arxivchi Kamron yer ostidagi eng so'nggi qog'oz kutubxonani qo'riqlar edi." },
+                    { chapter: "2-bob. Kvant shifri", text: "Noma'lum sun'iy intellekt tarmog'i insoniyatning barcha elektron kitoblarini o'chirib tashlashga urinayotgan bir paytda, Kamron Navoiy va Bobur qo'lyozmalaridagi kvant kalitini ishga tushirdi." },
+                    { chapter: "3-bob. Kelajak kitobxonlari", text: "Texnologiya qanchalik rivojlanmasin, inson qalbini uyg'otadigan eng buyuk qurol — bu kitob va tafakkur ekanligi yana bir bor isbotlandi." }
+                ]
+            }
+        ];
+
+        // ====================================================================
+        // 3. ILOVA HOLATI (STATE)
+        // ====================================================================
+        let appState = {
+            books: [],
+            favorites: [],
+            bookmarks: {},
+            highlights: {},
+            notes: {},
+            progress: {},
+            completedQuizzes: [],
+            stats: {
+                pagesRead: 0,
+                todayPages: 0,
+                minutesRead: 0,
+                pomodorosDone: 0,
+                tgSent: 0,
+                xp: 0,
+                weeklyPages: [5, 8, 6, 14, 11, 16, 0]
+            },
+            readerSettings: {
+                theme: 'theme-sepia',
+                fontSize: 18,
+                lineHeight: 1.8,
+                fontFamily: 'font-serif',
+                twoPageSpread: false,
+                bionicMode: false,
+                rulerEnabled: false,
+                ttsRate: 1.0
+            }
+        };
+
+        let currentGenreFilter = 'all';
+        let activeBook = null;
+        let activePageIndex = 0;
+        let readingTimerInterval = null;
+        let lastGeneratedSummary = "";
+        let lastDictText = "";
+
+        function loadAppState() {
+            const saved = localStorage.getItem('mutolaa_3d_mega_v3');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    appState = {
+                        ...appState,
+                        ...parsed,
+                        stats: { ...appState.stats, ...(parsed.stats || {}) },
+                        readerSettings: { ...appState.readerSettings, ...(parsed.readerSettings || {}) }
+                    };
+                } catch (e) { console.error(e); }
+            }
+            if (!appState.books || appState.books.length < DEFAULT_BOOKS.length) {
+                const customBooks = (appState.books || []).filter(b => b.genre === 'Mening kitoblarim' || b.isImported);
+                appState.books = [...customBooks, ...DEFAULT_BOOKS];
+            }
+            document.getElementById('nav-book-count').textContent = appState.books.length;
+            updateTelegramStatusIndicator();
+            updateXPAndGoalUI();
+            updateHeroContinueButton();
+        }
+
+        function saveAppState() {
+            localStorage.setItem('mutolaa_3d_mega_v3', JSON.stringify(appState));
+            document.getElementById('nav-book-count').textContent = appState.books.length;
+        }
+
+        function addXP(amount) {
+            appState.stats.xp += amount;
+            updateXPAndGoalUI();
+        }
+
+        function updateXPAndGoalUI() {
+            document.getElementById('header-xp').textContent = `${appState.stats.xp} XP`;
+            const goal = 25;
+            const today = appState.stats.todayPages;
+            const pct = Math.min(100, Math.round((today / goal) * 100));
+            document.getElementById('daily-goal-text').textContent = `${today} / ${goal} bob`;
+            document.getElementById('daily-goal-bar').style.width = `${pct}%`;
+        }
+
+        function updateHeroContinueButton() {
+            const entries = Object.entries(appState.progress);
+            if (entries.length > 0) {
+                const [lastBookId] = entries[entries.length - 1];
+                const b = appState.books.find(x => x.id == lastBookId);
+                if (b) {
+                    document.getElementById('hero-continue-label').textContent = `Davom ettirish: ${b.title}`;
+                    document.getElementById('hero-book-title').textContent = b.title;
+                    document.getElementById('hero-book-author').textContent = b.author;
+                    document.getElementById('hero-book-genre').textContent = b.genre;
+                }
+            }
+        }
+
+        function continueLastBook() {
+            const entries = Object.entries(appState.progress);
+            if (entries.length > 0) {
+                const [lastBookId] = entries[entries.length - 1];
+                const idx = appState.books.findIndex(x => x.id == lastBookId);
+                if (idx !== -1) { openReader(idx); return; }
+            }
+            openReader(0);
+        }
+
+        // ====================================================================
+        // 4. THREE.JS 3D ORQA FON VA HERO 3D KITOB
+        // ====================================================================
+        function initThreeBackground() {
+            const canvas = document.getElementById('bg-canvas');
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            const particlesGeometry = new THREE.BufferGeometry();
+            const count = 550;
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count * 3; i++) positions[i] = (Math.random() - 0.5) * 28;
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+            const particlesMaterial = new THREE.PointsMaterial({ size: 0.045, color: 0xfbbf24, transparent: true, opacity: 0.5 });
+            const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particlesMesh);
+            camera.position.z = 6;
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            function animate() {
+                requestAnimationFrame(animate);
+                particlesMesh.rotation.y += 0.0007;
+                particlesMesh.rotation.x += 0.00025;
+                renderer.render(scene, camera);
+            }
+            animate();
+        }
+
+        function initHero3DBookInteraction() {
+            const stage = document.getElementById('hero-3d-stage');
+            const book = document.getElementById('hero-3d-book');
+            let isDragging = false, startX = 0, startY = 0, rotY = -25, rotX = 8;
+
+            const onStart = (x, y) => { isDragging = true; startX = x; startY = y; };
+            const onMove = (x, y) => {
+                if (!isDragging) return;
+                rotY = Math.max(-75, Math.min(45, rotY + (x - startX) * 0.4));
+                rotX = Math.max(-30, Math.min(30, rotX - (y - startY) * 0.3));
+                book.style.transform = `rotateY(${rotY}deg) rotateX(${rotX}deg)`;
+                startX = x; startY = y;
+            };
+            const onEnd = () => { isDragging = false; };
+
+            stage.addEventListener('mousedown', e => onStart(e.clientX, e.clientY));
+            window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+            window.addEventListener('mouseup', onEnd);
+            stage.addEventListener('touchstart', e => onStart(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+            window.addEventListener('touchmove', e => { if (isDragging) onMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+            window.addEventListener('touchend', onEnd);
+        }
+
+        // ====================================================================
+        // 5. KUTUBXONA VA 3D FLIP PREVIEW
+        // ====================================================================
+        function filterBooks(genre, btnEl) {
+            currentGenreFilter = genre;
+            document.querySelectorAll('.genre-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-slate-950');
+                btn.classList.add('bg-slate-900', 'text-slate-300');
+            });
+            if (btnEl) {
+                btnEl.classList.remove('bg-slate-900', 'text-slate-300');
+                btnEl.classList.add('bg-amber-500', 'text-slate-950');
+            }
+            renderLibrary();
+        }
+
+        function toggleFavorite(bookId, e) {
+            e.stopPropagation();
+            const idx = appState.favorites.indexOf(bookId);
+            if (idx === -1) {
+                appState.favorites.push(bookId);
+                showToast("Sevimlilarga qo'shildi ❤️", "success");
+            } else {
+                appState.favorites.splice(idx, 1);
+                showToast("Sevimlilardan olib tashlandi", "info");
+            }
+            saveAppState();
+            renderLibrary();
+        }
+
+        function openFlipPreview(bookIndex, e) {
+            e.stopPropagation();
+            const book = appState.books[bookIndex];
+            if (!book) return;
+            document.getElementById('preview-flip-inner').classList.remove('is-flipped');
+            const front = document.getElementById('preview-front');
+            front.className = `absolute inset-0 backface-hidden rounded-3xl p-8 flex flex-col justify-between border border-white/20 shadow-2xl bg-gradient-to-br ${book.color}`;
+            document.getElementById('pf-genre').textContent = book.genre;
+            document.getElementById('pf-rating').textContent = `⭐ ${book.rating}`;
+            document.getElementById('pf-title').textContent = book.title;
+            document.getElementById('pf-author').textContent = book.author;
+
+            document.getElementById('pb-summary').textContent = book.summary;
+            document.getElementById('pb-bio').textContent = book.bio || "Mashhur adib.";
+            document.getElementById('pb-chapters').textContent = `${book.pages.length} bob`;
+            document.getElementById('pb-read-btn').onclick = () => {
+                closeModal('flip-preview-modal');
+                openReader(bookIndex);
+            };
+            openModal('flip-preview-modal');
+            lucide.createIcons();
+        }
+
+        function openRandomBook() {
+            const idx = Math.floor(Math.random() * appState.books.length);
+            showToast(`🎲 Tasodifiy tanlov: "${appState.books[idx].title}"`, "info");
+            openReader(idx);
+        }
+
+        function renderLibrary() {
+            const grid = document.getElementById('books-grid');
+            const query = document.getElementById('search-input').value.toLowerCase().trim();
+            const sortBy = document.getElementById('sort-select').value;
+
+            let filtered = appState.books.filter(book => {
+                const inTitleOrAuthor = book.title.toLowerCase().includes(query) || book.author.toLowerCase().includes(query);
+                const inText = query.length >= 3 && book.pages.some(p => p.text.toLowerCase().includes(query));
+                if (!inTitleOrAuthor && !inText) return false;
+
+                if (currentGenreFilter === 'all') return true;
+                if (currentGenreFilter === 'favorites') return appState.favorites.includes(book.id);
+                return book.genre === currentGenreFilter;
+            });
+
+            if (sortBy === 'rating') filtered.sort((a, b) => b.rating - a.rating);
+            else if (sortBy === 'pages') filtered.sort((a, b) => b.pages.length - a.pages.length);
+            else if (sortBy === 'title') filtered.sort((a, b) => a.title.localeCompare(b.title));
+            else if (sortBy === 'progress') {
+                filtered.sort((a, b) => (appState.progress[b.id] || -1) - (appState.progress[a.id] || -1));
+            }
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-14 glass rounded-3xl text-slate-400 text-sm">So'rov bo'yicha kitob topilmadi.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(book => {
+                const isFav = appState.favorites.includes(book.id);
+                const savedPage = appState.progress[book.id];
+                const progressPercent = savedPage !== undefined ? Math.round(((savedPage + 1) / book.pages.length) * 100) : 0;
+                const bookIndexInAll = appState.books.findIndex(b => b.id === book.id);
+
+                return `
+                <div onclick="openReader(${bookIndexInAll})" class="group glass rounded-3xl p-5 border border-slate-800/80 hover:border-amber-500/45 transition-all duration-300 cursor-pointer flex gap-4 items-center relative overflow-hidden">
+                    <div class="book-3d-wrapper shrink-0">
+                        <div class="book-3d w-26 sm:w-28 h-40 rounded-r-xl rounded-l-sm bg-gradient-to-br ${book.color} p-3 flex flex-col justify-between shadow-xl border border-white/15">
+                            <span class="text-[8px] uppercase tracking-wider text-white/75 font-semibold truncate">${book.genre}</span>
+                            <h4 class="font-display font-bold text-sm text-white leading-tight line-clamp-3">${book.title}</h4>
+                            <span class="text-[9px] text-white/75 truncate">${book.author}</span>
+                            <div class="book-spine ${book.spineColor}"></div>
+                            <div class="book-pages-edge"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 min-w-0 space-y-2">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-semibold">⭐ ${book.rating}</span>
+                            <div class="flex items-center gap-1">
+                                <button onclick="openFlipPreview(${bookIndexInAll}, event)" class="p-1.5 rounded-lg bg-slate-900/90 hover:bg-amber-500/20 text-slate-400 hover:text-amber-300 transition" title="3D Orqa muqovani ko'rish">
+                                    <i data-lucide="rotate-3d" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button onclick="toggleFavorite(${book.id}, event)" class="p-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 transition ${isFav ? 'text-rose-500' : 'text-slate-400'}" title="Sevimlilar">
+                                    <i data-lucide="heart" class="w-3.5 h-3.5 ${isFav ? 'fill-rose-500' : ''}"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 class="font-bold text-base text-white group-hover:text-amber-400 transition truncate">${book.title}</h3>
+                            <p class="text-xs text-slate-400 truncate">${book.author}</p>
+                        </div>
+
+                        <p class="text-xs text-slate-400/90 line-clamp-2 leading-relaxed">${book.summary}</p>
+
+                        <div class="pt-1 space-y-1">
+                            <div class="flex justify-between text-[10px] text-slate-400">
+                                <span>${book.pages.length} bob</span>
+                                <span class="text-amber-400 font-medium">${progressPercent > 0 ? progressPercent + "% o'qilgan" : "O'qish →"}</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-amber-500 to-orange-500 rounded-full" style="width: ${progressPercent}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ====================================================================
+        // 6. 3D READER: BIONIC READING, 2 SAHIFA, MARKERLAR VA AUDIOKITOB
+        // ====================================================================
+        function openReader(bookIndex) {
+            activeBook = appState.books[bookIndex];
+            if (!activeBook) return;
+
+            activePageIndex = appState.progress[activeBook.id] || 0;
+            if (activePageIndex >= activeBook.pages.length) activePageIndex = 0;
+
+            document.getElementById('reader-book-title').textContent = activeBook.title;
+            document.getElementById('reader-book-author').textContent = activeBook.author;
+
+            const slider = document.getElementById('page-slider');
+            slider.max = Math.max(0, activeBook.pages.length - 1);
+            slider.value = activePageIndex;
+
+            applyReaderSettings();
+            switchView('reader');
+            renderCurrentPage();
+            startReadingTimer();
+        }
+
+        function closeReader() {
+            stopTTS();
+            stopReadingTimer();
+            hideSelectionToolbar();
+            updateHeroContinueButton();
+            switchView('library');
+            renderLibrary();
+        }
+
+        function toggleTwoPageSpread() {
+            appState.readerSettings.twoPageSpread = !appState.readerSettings.twoPageSpread;
+            saveAppState();
+            renderCurrentPage();
+            showToast(appState.readerSettings.twoPageSpread ? "Ikki sahifali ochiq kitob rejimi 📖" : "Bir sahifali rejim 📄", "info");
+        }
+
+        function toggleBionicReading() {
+            appState.readerSettings.bionicMode = !appState.readerSettings.bionicMode;
+            saveAppState();
+            applyReaderSettings();
+            renderCurrentPage();
+            showToast(appState.readerSettings.bionicMode ? "Bionic Reading yoqildi ⚡" : "Oddiy shrift rejimi", "info");
+        }
+
+        function transformBionic(paragraph) {
+            return paragraph.split(' ').map(word => {
+                if (word.length <= 2) return `<b>${word}</b>`;
+                const mid = Math.ceil(word.length * 0.45);
+                return `<b>${word.slice(0, mid)}</b>${word.slice(mid)}`;
+            }).join(' ');
+        }
+
+        function formatPageContent(text, pageIdx) {
+            const bionic = appState.readerSettings.bionicMode;
+            let html = text.split('\n\n').map(p => {
+                const processed = bionic ? transformBionic(p) : p;
+                return `<p class="indent-6">${processed.replace(/\n/g, '<br>')}</p>`;
+            }).join('');
+
+            const bookHighlights = (appState.highlights[activeBook.id] || []).filter(h => h.page === pageIdx);
+            if (!bionic) {
+                bookHighlights.forEach(h => {
+                    if (h.text && html.includes(h.text)) {
+                        html = html.replace(h.text, `<mark class="${h.color}">${h.text}</mark>`);
+                    }
+                });
+            }
+            return html;
+        }
+
+        function renderCurrentPage(direction = null) {
+            if (!activeBook) return;
+            const pageData = activeBook.pages[activePageIndex];
+            const card = document.getElementById('reader-page-card');
+            const isSpread = appState.readerSettings.twoPageSpread && window.innerWidth >= 768;
+
+            const updateDOM = () => {
+                document.getElementById('page-chapter-title').textContent = pageData.chapter || `${activePageIndex + 1}-bob`;
+                const words = pageData.text.split(/\s+/).length;
+                document.getElementById('page-reading-time').textContent = `~${Math.max(1, Math.ceil(words / 180))} daqiqa`;
+
+                const leftEl = document.getElementById('reader-content');
+                const rightEl = document.getElementById('reader-content-right');
+                const wrapper = document.getElementById('reader-content-wrapper');
+
+                leftEl.innerHTML = formatPageContent(pageData.text, activePageIndex);
+
+                if (isSpread && activePageIndex + 1 < activeBook.pages.length) {
+                    const nextData = activeBook.pages[activePageIndex + 1];
+                    wrapper.classList.remove('grid-cols-1');
+                    wrapper.classList.add('grid-cols-2');
+                    rightEl.classList.remove('hidden');
+                    rightEl.innerHTML = `<div class="text-xs opacity-50 uppercase font-semibold mb-2">${nextData.chapter || ''}</div>` + formatPageContent(nextData.text, activePageIndex + 1);
+                    card.classList.add('max-w-5xl', 'spread-spine-shadow');
+                    card.classList.remove('max-w-3xl');
+                } else {
+                    wrapper.classList.add('grid-cols-1');
+                    wrapper.classList.remove('grid-cols-2');
+                    rightEl.classList.add('hidden');
+                    card.classList.add('max-w-3xl');
+                    card.classList.remove('max-w-5xl', 'spread-spine-shadow');
+                }
+
+                const total = activeBook.pages.length;
+                const percent = Math.round(((activePageIndex + 1) / total) * 100);
+                document.getElementById('reader-progress-text').textContent = `${percent}% o'qildi`;
+                document.getElementById('page-number-indicator').textContent = isSpread && activePageIndex + 1 < total
+                    ? `${activePageIndex + 1}-${activePageIndex + 2} / ${total}`
+                    : `${activePageIndex + 1} / ${total}`;
+                document.getElementById('page-slider').value = activePageIndex;
+
+                const bms = appState.bookmarks[activeBook.id] || [];
+                const bmBtn = document.getElementById('btn-bookmark');
+                if (bms.includes(activePageIndex)) bmBtn.classList.add('text-amber-400', 'bg-amber-500/20');
+                else bmBtn.classList.remove('text-amber-400', 'bg-amber-500/20');
+
+                appState.progress[activeBook.id] = activePageIndex;
+                saveAppState();
+                renderDrawerLists();
+            };
+
+            if (direction === 'next') {
+                card.classList.add('flip-next-out');
+                setTimeout(() => {
+                    updateDOM();
+                    card.classList.remove('flip-next-out');
+                    card.classList.add('flip-in-start-next');
+                    requestAnimationFrame(() => requestAnimationFrame(() => card.classList.remove('flip-in-start-next')));
+                }, 240);
+            } else if (direction === 'prev') {
+                card.classList.add('flip-prev-out');
+                setTimeout(() => {
+                    updateDOM();
+                    card.classList.remove('flip-prev-out');
+                    card.classList.add('flip-in-start-prev');
+                    requestAnimationFrame(() => requestAnimationFrame(() => card.classList.remove('flip-in-start-prev')));
+                }, 240);
+            } else {
+                updateDOM();
+            }
+        }
+
+        function nextPage() {
+            if (!activeBook) return;
+            const step = (appState.readerSettings.twoPageSpread && window.innerWidth >= 768) ? 2 : 1;
+            if (activePageIndex + step < activeBook.pages.length) {
+                stopTTS();
+                activePageIndex += step;
+                appState.stats.pagesRead += step;
+                appState.stats.todayPages += step;
+                appState.stats.weeklyPages[6] = (appState.stats.weeklyPages[6] || 0) + step;
+                addXP(15 * step);
+                saveAppState();
+                renderCurrentPage('next');
+            } else if (activePageIndex < activeBook.pages.length - 1) {
+                activePageIndex = activeBook.pages.length - 1;
+                renderCurrentPage('next');
+            } else {
+                showToast("Tabriklaymiz! Kitobni to'liq o'qib tugatdingiz! 🏆", "success");
+            }
+        }
+
+        function prevPage() {
+            if (!activeBook) return;
+            const step = (appState.readerSettings.twoPageSpread && window.innerWidth >= 768) ? 2 : 1;
+            if (activePageIndex > 0) {
+                stopTTS();
+                activePageIndex = Math.max(0, activePageIndex - step);
+                renderCurrentPage('prev');
+            }
+        }
+
+        function goToPage(index) {
+            if (!activeBook || index < 0 || index >= activeBook.pages.length) return;
+            const dir = index > activePageIndex ? 'next' : 'prev';
+            activePageIndex = index;
+            renderCurrentPage(dir);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('[id$="-modal"]').forEach(m => closeModal(m.id));
+                hideSelectionToolbar();
+            }
+            if (document.getElementById('view-reader').classList.contains('hidden')) return;
+            if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return;
+            if (e.key === 'ArrowRight') nextPage();
+            if (e.key === 'ArrowLeft') prevPage();
+        });
+
+        // ====================================================================
+        // 7. SUZUVCHI MATN BELGILASH PANELI, LUG'AT VA AI QUIZ
+        // ====================================================================
+        let currentSelectedText = "";
+
+        document.addEventListener('mouseup', () => {
+            if (document.getElementById('view-reader').classList.contains('hidden')) return;
+            const sel = window.getSelection();
+            const text = sel.toString().trim();
+            const toolbar = document.getElementById('selection-toolbar');
+
+            if (text.length >= 2) {
+                currentSelectedText = text;
+                const range = sel.getRangeAt(0);
+                const rect = range.getBoundingClientRect();
+                toolbar.style.left = `${Math.min(window.innerWidth - 180, Math.max(180, rect.left + rect.width / 2))}px`;
+                toolbar.style.top = `${Math.max(75, rect.top - 10)}px`;
+                toolbar.classList.remove('hidden');
+                toolbar.classList.add('flex');
+            } else {
+                hideSelectionToolbar();
+            }
+        });
+
+        function hideSelectionToolbar() {
+            const toolbar = document.getElementById('selection-toolbar');
+            toolbar.classList.add('hidden');
+            toolbar.classList.remove('flex');
+        }
+
+        function applyHighlight(colorClass) {
+            if (!activeBook || !currentSelectedText) return;
+            if (!appState.highlights[activeBook.id]) appState.highlights[activeBook.id] = [];
+            appState.highlights[activeBook.id].push({ page: activePageIndex, text: currentSelectedText, color: colorClass });
+            addXP(5);
+            saveAppState();
+            window.getSelection().removeAllRanges();
+            hideSelectionToolbar();
+            renderCurrentPage();
+            showToast("Matn marker bilan belgilandi! 🖍", "success");
+        }
+
+        function addSelectionToNote() {
+            if (!activeBook || !currentSelectedText) return;
+            if (!appState.notes[activeBook.id]) appState.notes[activeBook.id] = [];
+            appState.notes[activeBook.id].push({
+                page: activePageIndex,
+                text: `«${currentSelectedText}»`,
+                date: new Date().toLocaleDateString('uz-UZ')
+            });
+            addXP(10);
+            saveAppState();
+            window.getSelection().removeAllRanges();
+            hideSelectionToolbar();
+            renderDrawerLists();
+            showToast("Iqtibos konspektlarga saqlandi! 📝", "success");
+        }
+
+        // Aqlli Lug'at / Matn tahlili
+        function openDictionaryForSelection() {
+            const txt = currentSelectedText;
+            hideSelectionToolbar();
+            if (!txt) return;
+            const words = txt.split(/\s+/);
+            const chars = txt.length;
+            const vowels = (txt.match(/[aeiouo'AEIOUO']/g) || []).length;
+
+            lastDictText = `📖 <b>Lug'at & Matn Tahlili</b>\n\n🔹 <b>Tanlangan matn:</b> <i>"${txt}"</i>\n📊 <b>So'zlar soni:</b> ${words.length} ta | <b>Belgilar:</b> ${chars} ta\n📚 <b>Manba:</b> ${activeBook.title} (${activeBook.author})`;
+
+            document.getElementById('dictionary-result').innerHTML = `
+                <p class="text-sm font-bold text-amber-300">"${txt}"</p>
+                <div class="grid grid-cols-3 gap-2 pt-2 text-center">
+                    <div class="p-2 rounded-xl bg-slate-950 border border-slate-800"><span class="block text-slate-400 text-[10px]">So'zlar</span><strong class="text-white">${words.length}</strong></div>
+                    <div class="p-2 rounded-xl bg-slate-950 border border-slate-800"><span class="block text-slate-400 text-[10px]">Harflar</span><strong class="text-white">${chars}</strong></div>
+                    <div class="p-2 rounded-xl bg-slate-950 border border-slate-800"><span class="block text-slate-400 text-[10px]">Bo'g'inlar (~)</span><strong class="text-white">${Math.max(1, vowels)}</strong></div>
+                </div>
+                <p class="text-slate-400 pt-2">💡 Ushbu parcha <strong>${activeBook.title}</strong> asarining <strong>${activePageIndex + 1}-bobidan</strong> olingan.</p>
+            `;
+            openModal('dictionary-modal');
+        }
+
+        async function sendDictNoteToTelegram() {
+            if (!lastDictText) return;
+            const ok = await sendMessageToTelegram(lastDictText);
+            if (ok) showToast("Lug'at kartochkasi Telegramga yuborildi!", "success");
+        }
+
+        // AI Xulosa & Mini-Viktorina
+        function openAIStudioModal() {
+            if (!activeBook) return;
+            const fullText = activeBook.pages.map(p => p.text).join(' ');
+            const totalWords = fullText.split(/\s+/).length;
+
+            lastGeneratedSummary = `🧠 <b>AI Xulosa: ${activeBook.title}</b> (${activeBook.author})\n\n` +
+                `📌 <b>Qisqacha mazmun:</b> ${activeBook.summary}\n` +
+                `📚 <b>Janr:</b> ${activeBook.genre} | <b>Hajmi:</b> ~${totalWords} so'z`;
+
+            document.getElementById('ai-studio-subtitle').textContent = `${activeBook.title} — ${activeBook.author}`;
+            document.getElementById('ai-summary-box').innerHTML = `
+                <p><strong class="text-purple-300">Asosiy g'oya:</strong> ${activeBook.summary}</p>
+                <p class="text-xs text-slate-400">Muallif haqida: ${activeBook.bio || "Mashhur yozuvchi"}</p>
+            `;
+
+            const quizList = activeBook.quiz || [
+                { q: `"${activeBook.title}" asarining muallifi kim?`, opts: [activeBook.author, "Noma'lum muallif", "Xalq og'zaki ijodi"], ans: 0 },
+                { q: "Ushbu asar qaysi janrga mansub?", opts: [activeBook.genre, "Lug'at", "Darslik"], ans: 0 },
+                { q: "Kitob nechta bobdan iborat?", opts: [`${activeBook.pages.length} bob`, "100 bob", "1 bob"], ans: 0 }
+            ];
+
+            document.getElementById('ai-quiz-container').innerHTML = quizList.map((item, qIdx) => `
+                <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                    <p class="text-xs font-semibold text-white">${qIdx + 1}. ${item.q}</p>
+                    <div class="space-y-1">
+                        ${item.opts.map((opt, oIdx) => `
+                            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer hover:text-amber-300">
+                                <input type="radio" name="quiz-q-${qIdx}" value="${oIdx}" class="accent-amber-500">
+                                <span>${opt}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            openModal('ai-studio-modal');
+        }
+
+        function submitBookQuiz() {
+            if (!activeBook) return;
+            const quizList = activeBook.quiz || [
+                { ans: 0 }, { ans: 0 }, { ans: 0 }
+            ];
+            let score = 0;
+            quizList.forEach((item, qIdx) => {
+                const selected = document.querySelector(`input[name="quiz-q-${qIdx}"]:checked`);
+                if (selected && parseInt(selected.value) === item.ans) score++;
+            });
+
+            if (score === quizList.length) {
+                if (!appState.completedQuizzes.includes(activeBook.id)) {
+                    appState.completedQuizzes.push(activeBook.id);
+                    addXP(40);
+                    saveAppState();
+                    showToast(`🎉 Ajoyib! ${score}/${quizList.length} to'g'ri javob! +40 XP qo'shildi!`, "success");
+                } else {
+                    showToast(`👏 Barakalla! Barcha ${score}/${quizList.length} savolga to'g'ri javob berdingiz!`, "success");
+                }
+            } else {
+                showToast(`Natija: ${score}/${quizList.length} to'g'ri. Yana bir bor urinib ko'ring!`, "warning");
+            }
+        }
+
+        async function sendSummaryToTelegram() {
+            if (!lastGeneratedSummary) return;
+            const ok = await sendMessageToTelegram(lastGeneratedSummary);
+            if (ok) showToast("AI Xulosa Telegramga yuborildi! ✨", "success");
+        }
+
+        // ====================================================================
+        // 8. RSVP TEZ O'QISH TRENAJYORI
+        // ====================================================================
+        let rsvpWords = [], rsvpIndex = 0, rsvpWPM = 350, rsvpTimer = null;
+
+        function openRSVPModal(customText = null) {
+            if (!activeBook) return;
+            const src = customText || activeBook.pages[activePageIndex].text;
+            rsvpWords = src.split(/\s+/).filter(Boolean);
+            rsvpIndex = 0;
+            renderRSVPWord();
+            openModal('rsvp-modal');
+        }
+
+        function openRSVPWithSelection() {
+            const txt = currentSelectedText;
+            hideSelectionToolbar();
+            openRSVPModal(txt);
+        }
+
+        function closeRSVPModal() {
+            clearInterval(rsvpTimer);
+            rsvpTimer = null;
+            document.getElementById('rsvp-play-btn').innerHTML = `<i data-lucide="play" class="w-4 h-4"></i> Boshlash`;
+            lucide.createIcons();
+            closeModal('rsvp-modal');
+        }
+
+        function renderRSVPWord() {
+            const display = document.getElementById('rsvp-word-display');
+            const bar = document.getElementById('rsvp-progress-bar');
+            if (rsvpIndex >= rsvpWords.length) {
+                display.innerHTML = `<span class="text-emerald-400 text-2xl">Tugadi! 🎉</span>`;
+                bar.style.width = '100%';
+                clearInterval(rsvpTimer);
+                rsvpTimer = null;
+                return;
+            }
+            const pct = Math.round((rsvpIndex / rsvpWords.length) * 100);
+            bar.style.width = `${pct}%`;
+
+            const word = rsvpWords[rsvpIndex];
+            const pivot = Math.floor(word.length / 2);
+            display.innerHTML = `<span class="text-slate-300">${word.slice(0, pivot)}</span><span class="text-rose-500 underline">${word[pivot] || ''}</span><span class="text-slate-300">${word.slice(pivot + 1)}</span>`;
+        }
+
+        function toggleRSVPPlay() {
+            const btn = document.getElementById('rsvp-play-btn');
+            if (rsvpTimer) {
+                clearInterval(rsvpTimer);
+                rsvpTimer = null;
+                btn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i> Davom etish`;
+            } else {
+                if (rsvpIndex >= rsvpWords.length) rsvpIndex = 0;
+                rsvpTimer = setInterval(() => { renderRSVPWord(); rsvpIndex++; }, Math.round(60000 / rsvpWPM));
+                btn.innerHTML = `<i data-lucide="pause" class="w-4 h-4"></i> Pauza`;
+            }
+            lucide.createIcons();
+        }
+
+        function resetRSVP() {
+            clearInterval(rsvpTimer);
+            rsvpTimer = null;
+            rsvpIndex = 0;
+            renderRSVPWord();
+            document.getElementById('rsvp-play-btn').innerHTML = `<i data-lucide="play" class="w-4 h-4"></i> Boshlash`;
+            lucide.createIcons();
+        }
+
+        function updateRSVPSpeed(val) {
+            rsvpWPM = parseInt(val);
+            document.getElementById('rsvp-wpm-label').textContent = `${rsvpWPM} so'z / daqiqa`;
+            if (rsvpTimer) { toggleRSVPPlay(); toggleRSVPPlay(); }
+        }
+
+        // ====================================================================
+        // 9. TELEGRAM EKSPORT VA KONSPEKTLAR ARXIVI
+        // ====================================================================
+        async function sendCurrentQuoteToTelegram() {
+            if (!activeBook) return;
+            const selection = currentSelectedText || window.getSelection().toString().trim();
+            const pageText = activeBook.pages[activePageIndex].text;
+            const textToSend = selection.length > 2 ? selection : pageText.slice(0, 800) + (pageText.length > 800 ? "..." : "");
+
+            const label = selection.length > 2 ? "✨ <b>Tanlangan iqtibos:</b>" : "📖 <b>Kitobdan parcha:</b>";
+            const msg = `${label}\n\n<i>"${textToSend}"</i>\n\n📚 <b>Kitob:</b> ${activeBook.title}\n✍️ <b>Muallif:</b> ${activeBook.author}\n📑 <b>Bob:</b> ${activePageIndex + 1}/${activeBook.pages.length}`;
+
+            hideSelectionToolbar();
+            showToast("Telegramga yuborilmoqda...", "info");
+            const ok = await sendMessageToTelegram(msg);
+            if (ok) showToast("Iqtibos Telegram botingizga yuborildi! 🚀", "success");
+        }
+
+        async function exportBookNotesToTelegram() {
+            if (!activeBook) return;
+            const notes = appState.notes[activeBook.id] || [];
+            const hls = appState.highlights[activeBook.id] || [];
+            if (notes.length === 0 && hls.length === 0) {
+                showToast("Bu kitobda hali eslatma yoki belgilar yo'q.", "warning");
+                return;
+            }
+            let msg = `📒 <b>Kitob Konspekti: ${activeBook.title}</b>\n\n`;
+            if (hls.length > 0) msg += `🖍 <b>Belgilar:</b>\n` + hls.map((h, i) => `${i + 1}. <i>"${h.text}"</i>`).join('\n') + `\n\n`;
+            if (notes.length > 0) msg += `📝 <b>Eslatmalar:</b>\n` + notes.map((n, i) => `${i + 1}. ${n.text}`).join('\n');
+
+            const ok = await sendMessageToTelegram(msg.slice(0, 4000));
+            if (ok) showToast("Konspektlar Telegramga yuborildi! 📒", "success");
+        }
+
+        function renderGlobalNotesView() {
+            const container = document.getElementById('global-notes-container');
+            let itemsHtml = "";
+
+            appState.books.forEach(book => {
+                const notes = appState.notes[book.id] || [];
+                const hls = appState.highlights[book.id] || [];
+                if (notes.length === 0 && hls.length === 0) return;
+
+                itemsHtml += `
+                    <div class="glass p-5 rounded-3xl border border-slate-800 space-y-3">
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                            <div>
+                                <h3 class="font-bold text-base text-amber-300">${book.title}</h3>
+                                <p class="text-xs text-slate-400">${book.author}</p>
+                            </div>
+                            <span class="text-xs bg-slate-900 px-2.5 py-1 rounded-lg text-slate-300">${notes.length + hls.length} yozuv</span>
+                        </div>
+                        <div class="space-y-2 text-xs">
+                            ${hls.map(h => `<div class="p-2.5 rounded-xl bg-slate-900/90"><span class="${h.color}">"${h.text}"</span></div>`).join('')}
+                            ${notes.map(n => `<div class="p-2.5 rounded-xl bg-slate-900/90 text-slate-200">📝 ${n.text} <span class="text-[10px] text-slate-500 block mt-1">${n.date}</span></div>`).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = itemsHtml || `<div class="col-span-full glass p-12 rounded-3xl text-center text-slate-400 text-sm">Hali hech qanday konspekt yoki belgi saqlanmagan. Kitob o'qish jarayonida matnni belgilang yoki eslatma yozing!</div>`;
+        }
+
+        function downloadAllNotesMarkdown() {
+            let md = `# Mutolaa 3D — Barcha Konspektlar\n\n`;
+            appState.books.forEach(b => {
+                const notes = appState.notes[b.id] || [];
+                const hls = appState.highlights[b.id] || [];
+                if (notes.length || hls.length) {
+                    md += `## ${b.title} (${b.author})\n`;
+                    hls.forEach(h => md += `- [Belgi] "${h.text}"\n`);
+                    notes.forEach(n => md += `- [Eslatma] ${n.text}\n`);
+                    md += `\n`;
+                }
+            });
+            const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `Mutolaa_3D_Konspektlar.md`;
+            a.click();
+            showToast("Barcha konspektlar .MD fayl sifatida yuklandi!", "success");
+        }
+
+        async function sendAllNotesToTelegram() {
+            let msg = `📚 <b>Mutolaa 3D — Barcha Konspektlar Arxivi</b>\n\n`;
+            let hasAny = false;
+            appState.books.forEach(b => {
+                const notes = appState.notes[b.id] || [];
+                const hls = appState.highlights[b.id] || [];
+                if (notes.length || hls.length) {
+                    hasAny = true;
+                    msg += `📖 <b>${b.title}:</b>\n`;
+                    hls.forEach(h => msg += `• <i>"${h.text}"</i>\n`);
+                    notes.forEach(n => msg += `• ${n.text}\n`);
+                    msg += `\n`;
+                }
+            });
+            if (!hasAny) { showToast("Yuborish uchun konspektlar yo'q!", "warning"); return; }
+            const ok = await sendMessageToTelegram(msg.slice(0, 4000));
+            if (ok) showToast("Barcha konspektlar Telegramga yuborildi!", "success");
+        }
+
+        async function sendStatsToTelegram() {
+            const rank = getRankInfo(appState.stats.xp).title;
+            const msg = `📊 <b>Mutolaa 3D — Shaxsiy Statistika</b>\n\n` +
+                        `🏆 Unvon: <b>${rank} (${appState.stats.xp} XP)</b>\n` +
+                        `📖 O'qilgan boblar: <b>${appState.stats.pagesRead} ta</b>\n` +
+                        `⏱ Mutolaa vaqti: <b>${appState.stats.minutesRead} daqiqa</b>\n` +
+                        `🍅 Pomodoro sessiyalar: <b>${appState.stats.pomodorosDone} ta</b>\n` +
+                        `🧠 Yechilgan viktorinalar: <b>${appState.completedQuizzes.length} ta</b>`;
+            const ok = await sendMessageToTelegram(msg);
+            if (ok) showToast("Statistika hisoboti Telegramga yuborildi! 📊", "success");
+        }
+
+        // ====================================================================
+        // 10. AUDIOKITOB (TTS) VA 5-KANALLI WEB AUDIO STUDIYA MIKSERI
+        // ====================================================================
+        let isSpeaking = false;
+        function setTTSRate(val) {
+            appState.readerSettings.ttsRate = parseFloat(val);
+            document.getElementById('tts-rate-val').textContent = `${val}x`;
+            saveAppState();
+        }
+
+        function toggleTTS() {
+            if (!('speechSynthesis' in window)) {
+                showToast("Brauzer ovozli o'qishni qo'llab-quvvatlamaydi.", "error");
+                return;
+            }
+            if (isSpeaking) {
+                stopTTS();
+            } else {
+                const text = activeBook.pages[activePageIndex].text;
+                const utt = new SpeechSynthesisUtterance(text);
+                utt.lang = 'uz-UZ';
+                utt.rate = appState.readerSettings.ttsRate || 1.0;
+                utt.onend = () => stopTTS();
+                utt.onerror = () => stopTTS();
+
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(utt);
+                isSpeaking = true;
+                document.getElementById('tts-label').textContent = "To'xtatish";
+                document.getElementById('btn-tts').classList.add('bg-amber-500', 'text-slate-950');
+                showToast("Audiokitob ijrosi boshlandi 🔊", "info");
+            }
+        }
+
+        function stopTTS() {
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            isSpeaking = false;
+            const l = document.getElementById('tts-label');
+            const b = document.getElementById('btn-tts');
+            if (l) l.textContent = "Audio";
+            if (b) b.classList.remove('bg-amber-500', 'text-slate-950');
+        }
+
+        let mixerCtx = null;
+        const mixerChannels = {};
+
+        function setMixerChannel(channel, val) {
+            const volume = parseInt(val) / 100;
+            document.getElementById(`vol-${channel}-val`).textContent = `${val}%`;
+            if (!mixerCtx) mixerCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (mixerCtx.state === 'suspended') mixerCtx.resume();
+
+            if (volume === 0) {
+                if (mixerChannels[channel]) { try { mixerChannels[channel].gain.gain.value = 0; } catch (e) {} }
+                return;
+            }
+
+            if (!mixerChannels[channel]) {
+                const gainNode = mixerCtx.createGain();
+                gainNode.gain.value = volume * 0.35;
+                gainNode.connect(mixerCtx.destination);
+
+                if (channel === 'binaural') {
+                    const oscL = mixerCtx.createOscillator(), oscR = mixerCtx.createOscillator();
+                    const merger = mixerCtx.createChannelMerger(2);
+                    oscL.frequency.value = 200; oscR.frequency.value = 240;
+                    oscL.connect(merger, 0, 0); oscR.connect(merger, 0, 1);
+                    merger.connect(gainNode);
+                    oscL.start(); oscR.start();
+                    mixerChannels[channel] = { gain: gainNode };
+                } else {
+                    const bufferSize = 2 * mixerCtx.sampleRate;
+                    const buffer = mixerCtx.createBuffer(1, bufferSize, mixerCtx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    let last = 0;
+                    for (let i = 0; i < bufferSize; i++) {
+                        const w = Math.random() * 2 - 1;
+                        if (channel === 'rain') { data[i] = (last + 0.04 * w) / 1.04; last = data[i]; }
+                        else if (channel === 'fire') { const pop = Math.random() > 0.997 ? (Math.random() * 0.7) : 0; data[i] = ((last + 0.02 * w) / 1.02) + pop; last = data[i]; }
+                        else if (channel === 'wind') { data[i] = (last + 0.015 * w) / 1.015; last = data[i]; }
+                        else { data[i] = (last + 0.08 * w) / 1.08; last = data[i]; }
+                    }
+                    const src = mixerCtx.createBufferSource();
+                    src.buffer = buffer; src.loop = true;
+                    const filter = mixerCtx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.value = channel === 'rain' ? 1050 : (channel === 'wind' ? 350 : 650);
+                    src.connect(filter); filter.connect(gainNode); src.start();
+                    mixerChannels[channel] = { gain: gainNode };
+                }
+            } else {
+                mixerChannels[channel].gain.gain.value = volume * 0.35;
+            }
+        }
+
+        function stopAllMixerChannels() {
+            ['rain', 'fire', 'cafe', 'wind', 'binaural'].forEach(ch => setMixerChannel(ch, 0));
+            document.querySelectorAll('#sound-mixer-modal input[type="range"]').forEach(inp => inp.value = 0);
+            showToast("Barcha audio kanallar o'chirildi", "info");
+        }
+
+        // ====================================================================
+        // 11. POMODORO TAYMERI & ONLAYN GUTENDEX KUTUBXONASI
+        // ====================================================================
+        let pomoSeconds = 25 * 60, pomoRunning = false, pomoInterval = null;
+
+        function setPomodoroMode(mins) {
+            clearInterval(pomoInterval);
+            pomoRunning = false;
+            pomoSeconds = mins * 60;
+            document.getElementById('pomo-mode-text').textContent = mins === 25 ? "Chuqur mutolaa sessiyasi" : "Qisqa dam olish tanaffusi";
+            document.getElementById('pomo-start-btn').textContent = "Boshlash";
+            updatePomodoroDisplay();
+        }
+
+        function updatePomodoroDisplay() {
+            const m = String(Math.floor(pomoSeconds / 60)).padStart(2, '0');
+            const s = String(pomoSeconds % 60).padStart(2, '0');
+            document.getElementById('pomo-timer-display').textContent = `${m}:${s}`;
+            document.getElementById('nav-pomo-label').textContent = `${m}:${s}`;
+        }
+
+        function togglePomodoro() {
+            const btn = document.getElementById('pomo-start-btn');
+            if (pomoRunning) {
+                clearInterval(pomoInterval);
+                pomoRunning = false;
+                btn.textContent = "Davom etish";
+            } else {
+                pomoRunning = true;
+                btn.textContent = "Pauza";
+                pomoInterval = setInterval(() => {
+                    if (pomoSeconds > 0) {
+                        pomoSeconds--;
+                        updatePomodoroDisplay();
+                    } else {
+                        clearInterval(pomoInterval);
+                        pomoRunning = false;
+                        appState.stats.pomodorosDone += 1;
+                        addXP(50);
+                        saveAppState();
+                        showToast("🍅 Pomodoro yakunlandi! +50 XP qo'shildi!", "success");
+                        if (isTelegramConfigured()) {
+                            sendMessageToTelegram(`🍅 <b>Pomodoro Mutolaa Sessiyasi Yakunlandi!</b>\n✅ 25 daqiqalik chuqur mutolaa (+50 XP).`);
+                        }
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetPomodoro() { setPomodoroMode(25); }
+
+        // Gutendex Online Open Library Import
+        async function searchOnlineBooks() {
+            const q = document.getElementById('gutendex-query').value.trim();
+            const resBox = document.getElementById('gutendex-results');
+            if (!q) { showToast("Qidiruv so'zini kiriting!", "warning"); return; }
+            resBox.innerHTML = `<p class="text-center py-6 text-emerald-300">Onlayn kutubxonadan qidirilmoqda...</p>`;
+
+            try {
+                const response = await fetch(`https://gutendex.com/books/?search=${encodeURIComponent(q)}`);
+                const data = await response.json();
+                if (!data.results || data.results.length === 0) {
+                    resBox.innerHTML = `<p class="text-center py-6 text-slate-400">Kitob topilmadi.</p>`;
+                    return;
+                }
+                resBox.innerHTML = data.results.slice(0, 8).map((b, i) => {
+                    const author = b.authors?.[0]?.name || "Noma'lum muallif";
+                    const subj = b.subjects?.[0] || "Jahon klassikasi";
+                    return `
+                        <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <h4 class="font-bold text-white truncate">${b.title}</h4>
+                                <p class="text-slate-400 truncate">${author}</p>
+                            </div>
+                            <button onclick='importOnlineBook(${JSON.stringify({ title: b.title, author, subj }).replace(/'/g, "&apos;")})' class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold shrink-0">
+                                + Qo'shish
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            } catch (e) {
+                resBox.innerHTML = `<p class="text-center py-6 text-rose-400">Onlayn kutubxona bilan aloqa o'rnatib bo'lmadi.</p>`;
+            }
+        }
+
+        function importOnlineBook(meta) {
+            const newBook = {
+                id: Date.now(),
+                title: meta.title,
+                author: meta.author,
+                genre: "Mening kitoblarim",
+                isImported: true,
+                rating: 4.8,
+                bio: `${meta.author} — jahon adabiyoti vakili.`,
+                color: "from-cyan-600 via-blue-900 to-slate-950",
+                spineColor: "bg-cyan-950",
+                summary: `Gutendex ochiq kutubxonasidan import qilingan asar (${meta.subj}).`,
+                pages: [
+                    { chapter: "1-bob. Kirish", text: `"${meta.title}" — ${meta.author} qalamiga mansub mashhur asar. Ushbu nusxa onlayn ochiq kutubxonadan sizning shaxsiy javoningizga import qilindi.\n\nMutolaa jarayonida matnlarni belgilashingiz, eslatmalar yozishingiz va Telegram botingizga yuborishingiz mumkin.` },
+                    { chapter: "2-bob. Asosiy qism", text: "Jahon adabiyoti durdonalari inson tafakkurini kengaytiradi va yangi g'oyalar sari ilhomlantiradi. Agar qo'lingizda ushbu kitobning to'liq .TXT matni bo'lsa, 'Kitob Qo'shish' tugmasi orqali yuklashingiz mumkin." }
+                ]
+            };
+            appState.books.unshift(newBook);
+            addXP(25);
+            saveAppState();
+            closeModal('online-import-modal');
+            renderLibrary();
+            showToast(`"${meta.title}" kutubxonangizga qo'shildi! +25 XP`, "success");
+        }
+
+        // ====================================================================
+        // 12. XATCHO'PLAR, ESLATMALAR, FAYL YUKLASH VA UI SOZLAMALARI
+        // ====================================================================
+        function toggleBookmark() {
+            if (!activeBook) return;
+            if (!appState.bookmarks[activeBook.id]) appState.bookmarks[activeBook.id] = [];
+            const list = appState.bookmarks[activeBook.id];
+            const idx = list.indexOf(activePageIndex);
+            if (idx === -1) { list.push(activePageIndex); showToast(`${activePageIndex + 1}-bob xatcho'pga saqlandi!`, "success"); }
+            else { list.splice(idx, 1); showToast("Xatcho'p olib tashlandi", "info"); }
+            saveAppState();
+            renderCurrentPage();
+        }
+
+        function saveNote() {
+            const input = document.getElementById('quick-note-input');
+            const text = input.value.trim();
+            if (!text || !activeBook) return;
+            if (!appState.notes[activeBook.id]) appState.notes[activeBook.id] = [];
+            appState.notes[activeBook.id].push({ page: activePageIndex, text, date: new Date().toLocaleDateString('uz-UZ') });
+            input.value = "";
+            addXP(10);
+            saveAppState();
+            renderDrawerLists();
+            showToast("Eslatma saqlandi! +10 XP 📝", "success");
+        }
+
+        function renderDrawerLists() {
+            if (!activeBook) return;
+            document.getElementById('drawer-pages-list').innerHTML = activeBook.pages.map((p, idx) => `
+                <button onclick="goToPage(${idx}); toggleDrawer('notes-drawer')" class="w-full text-left px-3 py-2 rounded-xl text-xs truncate ${idx === activePageIndex ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'}">
+                    ${p.chapter || (idx + 1) + '-bob'}
+                </button>
+            `).join('');
+
+            const bms = appState.bookmarks[activeBook.id] || [];
+            document.getElementById('drawer-bookmarks-list').innerHTML = bms.length === 0
+                ? `<p class="text-slate-500 italic">Xatcho'plar yo'q</p>`
+                : bms.map(pIdx => `<div onclick="goToPage(${pIdx}); toggleDrawer('notes-drawer')" class="p-2 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer flex justify-between"><span>🔖 ${pIdx + 1}-bob</span><span class="text-amber-400">O'tish →</span></div>`).join('');
+
+            const hls = appState.highlights[activeBook.id] || [];
+            document.getElementById('drawer-highlights-list').innerHTML = hls.length === 0
+                ? `<p class="text-slate-500 italic">Matnni belgilab rangli marker qo'ying</p>`
+                : hls.map(h => `<div onclick="goToPage(${h.page}); toggleDrawer('notes-drawer')" class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer"><span class="${h.color}">"${h.text}"</span></div>`).join('');
+
+            const notes = appState.notes[activeBook.id] || [];
+            document.getElementById('drawer-notes-list').innerHTML = notes.length === 0
+                ? `<p class="text-slate-500 italic">Eslatmalar yo'q</p>`
+                : notes.map(n => `<div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1"><div class="flex justify-between text-[10px] text-amber-400"><span>${n.page + 1}-bob</span><span>${n.date}</span></div><p class="text-slate-200">${n.text}</p></div>`).join('');
+        }
+
+        function downloadBookNotesFile() {
+            if (!activeBook) return;
+            const notes = appState.notes[activeBook.id] || [];
+            const hls = appState.highlights[activeBook.id] || [];
+            let md = `# ${activeBook.title} — ${activeBook.author}\n\n`;
+            hls.forEach(h => md += `- "${h.text}"\n`);
+            notes.forEach(n => md += `- [${n.date}] ${n.text}\n`);
+            const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${activeBook.title.replace(/\s+/g, '_')}_konspekt.md`;
+            a.click();
+            showToast("Konspekt yuklab olindi!", "success");
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('new-book-content').value = e.target.result;
+                if (!document.getElementById('new-book-title').value) {
+                    document.getElementById('new-book-title').value = file.name.replace(/\.(txt|md|json)$/i, '');
+                }
+                showToast("Fayl muvaffaqiyatli o'qildi!", "success");
+            };
+            reader.readAsText(file);
+        }
+
+        function createCustomBook() {
+            const title = document.getElementById('new-book-title').value.trim();
+            const author = document.getElementById('new-book-author').value.trim();
+            const colorPair = document.getElementById('new-book-color').value.split('|');
+            const rawContent = document.getElementById('new-book-content').value.trim();
+            if (!title || !author || !rawContent) {
+                showToast("Barcha majburiy maydonlarni to'ldiring!", "error");
+                return;
+            }
+            const chunkSize = 900;
+            const pages = [];
+            for (let i = 0; i < rawContent.length; i += chunkSize) {
+                pages.push({ chapter: `${pages.length + 1}-bob`, text: rawContent.slice(i, i + chunkSize) });
+            }
+            const newBook = {
+                id: Date.now(), title, author, genre: "Mening kitoblarim", rating: 5.0,
+                bio: "Shaxsiy kutubxonaga yuklangan kitob muallifi.",
+                color: colorPair[0], spineColor: colorPair[1],
+                summary: "Foydalanuvchi tomonidan qo'shilgan shaxsiy asar.", pages
+            };
+            appState.books.unshift(newBook);
+            addXP(30);
+            saveAppState();
+            closeModal('upload-modal');
+            renderLibrary();
+            showToast("Kitob qo'shildi! +30 XP 🎉", "success");
+            openReader(0);
+        }
+
+        function setReaderTheme(themeClass) { appState.readerSettings.theme = themeClass; saveAppState(); applyReaderSettings(); }
+        function setFontSize(val) { appState.readerSettings.fontSize = parseInt(val); document.getElementById('font-size-val').textContent = `${val}px`; saveAppState(); applyReaderSettings(); }
+        function setLineHeight(val) { appState.readerSettings.lineHeight = parseFloat(val); document.getElementById('line-height-val').textContent = val; saveAppState(); applyReaderSettings(); }
+        function setFontFamily(fontClass) { appState.readerSettings.fontFamily = fontClass; saveAppState(); applyReaderSettings(); }
+        function toggleReadingRuler() { appState.readerSettings.rulerEnabled = !appState.readerSettings.rulerEnabled; saveAppState(); applyReaderSettings(); }
+
+        document.addEventListener('mousemove', (e) => {
+            if (appState.readerSettings.rulerEnabled && !document.getElementById('view-reader').classList.contains('hidden')) {
+                const ruler = document.getElementById('reading-ruler');
+                ruler.style.display = 'block';
+                ruler.style.top = `${e.clientY - 20}px`;
+            } else {
+                document.getElementById('reading-ruler').style.display = 'none';
+            }
+        });
+
+        function applyReaderSettings() {
+            const card = document.getElementById('reader-page-card');
+            const leftEl = document.getElementById('reader-content');
+            const rightEl = document.getElementById('reader-content-right');
+
+            card.classList.remove('theme-day', 'theme-sepia', 'theme-night', 'theme-oled', 'theme-cyber', 'theme-royal');
+            card.classList.add(appState.readerSettings.theme);
+
+            [leftEl, rightEl].forEach(el => {
+                el.classList.remove('font-serif', 'font-sans', 'font-mono');
+                el.classList.add(appState.readerSettings.fontFamily);
+                el.style.fontSize = `${appState.readerSettings.fontSize}px`;
+                el.style.lineHeight = appState.readerSettings.lineHeight;
+            });
+
+            const bionicBtn = document.getElementById('btn-bionic');
+            if (bionicBtn) bionicBtn.classList.toggle('ring-2', appState.readerSettings.bionicMode);
+
+            const rulerBtn = document.getElementById('btn-ruler');
+            if (rulerBtn) {
+                rulerBtn.textContent = appState.readerSettings.rulerEnabled ? "Yoniq" : "O'chiq";
+                rulerBtn.classList.toggle('bg-amber-500', appState.readerSettings.rulerEnabled);
+                rulerBtn.classList.toggle('text-slate-950', appState.readerSettings.rulerEnabled);
+            }
+        }
+
+        function startReadingTimer() {
+            stopReadingTimer();
+            readingTimerInterval = setInterval(() => {
+                appState.stats.minutesRead += 1;
+                addXP(5);
+                saveAppState();
+            }, 60000);
+        }
+
+        function stopReadingTimer() { if (readingTimerInterval) clearInterval(readingTimerInterval); }
+
+        function getTotalNotesCount() {
+            let count = 0;
+            Object.values(appState.notes).forEach(a => count += a.length);
+            Object.values(appState.highlights).forEach(a => count += a.length);
+            return count;
+        }
+
+        function getRankInfo(xp) {
+            if (xp >= 1200) return { title: "Akademik Alloma", next: 2500, prev: 1200 };
+            if (xp >= 600) return { title: "Mutolaa Ustasi", next: 1200, prev: 600 };
+            if (xp >= 200) return { title: "Faol Kitobxon", next: 600, prev: 200 };
+            return { title: "Yangi Kitobxon", next: 200, prev: 0 };
+        }
+
+        function updateStatsUI() {
+            const xp = appState.stats.xp;
+            const rank = getRankInfo(xp);
+            const pct = Math.min(100, Math.round(((xp - rank.prev) / (rank.next - rank.prev)) * 100));
+
+            document.getElementById('stat-rank-title').textContent = rank.title;
+            document.getElementById('stat-xp-detail').textContent = `${xp} XP • Keyingi darajagacha ${Math.max(0, rank.next - xp)} XP`;
+            document.getElementById('stat-level-percent').textContent = `${pct}%`;
+            document.getElementById('stat-level-bar').style.width = `${pct}%`;
+
+            document.getElementById('stat-pages').textContent = appState.stats.pagesRead;
+            document.getElementById('stat-minutes').textContent = `${appState.stats.minutesRead} daq`;
+            document.getElementById('stat-pomodoros').textContent = appState.stats.pomodorosDone;
+            document.getElementById('stat-notes').textContent = getTotalNotesCount();
+            document.getElementById('stat-quizzes').textContent = appState.completedQuizzes.length;
+            document.getElementById('stat-tg-sent').textContent = appState.stats.tgSent;
+
+            const days = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
+            const maxVal = Math.max(10, ...appState.stats.weeklyPages);
+            document.getElementById('weekly-chart-container').innerHTML = appState.stats.weeklyPages.map((val, i) => {
+                const h = Math.max(8, Math.round((val / maxVal) * 140));
+                return `<div class="flex-1 flex flex-col items-center gap-1.5"><span class="text-[10px] text-amber-400 font-bold">${val}</span><div class="w-full max-w-[32px] rounded-t-lg bg-gradient-to-t from-amber-600 to-amber-400" style="height:${h}px"></div><span class="text-[11px] text-slate-400">${days[i]}</span></div>`;
+            }).join('');
+
+            const badges = [
+                { title: "Birinchi Qadam", desc: "Kamida 1 bob o'qish", unlocked: appState.stats.pagesRead >= 1, icon: "book-open" },
+                { title: "Kitobxon", desc: "15 ta bob o'qish", unlocked: appState.stats.pagesRead >= 15, icon: "flame" },
+                { title: "Telegram Elchisi", desc: "Botga iqtibos yuborish", unlocked: appState.stats.tgSent >= 1, icon: "send" },
+                { title: "Bilimdon", desc: "AI viktorinadan o'tish", unlocked: appState.completedQuizzes.length >= 1, icon: "brain-circuit" },
+                { title: "Konspekt Ustasi", desc: "3 ta belgi/eslatma yaratish", unlocked: getTotalNotesCount() >= 3, icon: "highlighter" },
+                { title: "Diqqat Ustasi", desc: "Pomodoro sessiyasini tugatish", unlocked: appState.stats.pomodorosDone >= 1, icon: "timer" }
+            ];
+
+            document.getElementById('badges-grid').innerHTML = badges.map(b => `
+                <div class="p-3.5 rounded-2xl border ${b.unlocked ? 'bg-amber-500/10 border-amber-500/40' : 'bg-slate-900/60 border-slate-800 opacity-45'} flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl ${b.unlocked ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400'} flex items-center justify-center shrink-0"><i data-lucide="${b.icon}" class="w-4 h-4"></i></div>
+                    <div><h4 class="font-bold text-xs text-white">${b.title}</h4><p class="text-[11px] text-slate-400">${b.desc}</p></div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function switchView(viewName) {
+            ['library', 'reader', 'notes', 'stats'].forEach(v => document.getElementById(`view-${v}`).classList.add('hidden'));
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-slate-950');
+                btn.classList.add('text-slate-300');
+            });
+            const activeNav = document.getElementById(`nav-${viewName}`);
+            if (activeNav) {
+                activeNav.classList.remove('text-slate-300');
+                activeNav.classList.add('bg-amber-500', 'text-slate-950');
+            }
+            if (viewName === 'notes') renderGlobalNotesView();
+            if (viewName === 'stats') updateStatsUI();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function toggleDrawer(id) { document.getElementById(id).classList.toggle('translate-x-full'); }
+        function openModal(id) { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); }
+        function closeModal(id) { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); }
+        function toggleMobileMenu() { document.getElementById('mobile-menu').classList.toggle('hidden'); }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'border-emerald-500/50 bg-slate-900/95 text-emerald-300',
+                error: 'border-rose-500/50 bg-slate-900/95 text-rose-300',
+                warning: 'border-amber-500/50 bg-slate-900/95 text-amber-300',
+                info: 'border-sky-500/50 bg-slate-900/95 text-sky-300'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-2xl backdrop-blur-md text-xs font-medium flex items-center justify-between gap-3 transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; toast.style.transform = 'translateY(10px)'; setTimeout(() => toast.remove(), 300); }, 3400);
+        }
+
+        window.onload = function() {
+            loadAppState();
+            initThreeBackground();
+            initHero3DBookInteraction();
+            renderLibrary();
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
